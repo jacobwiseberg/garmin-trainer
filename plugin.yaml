@@ -42,6 +42,7 @@ provides_tools:
   - coach_generate_plan
   - coach_check_in
   - coach_export_calendar
+  - coach_onboarding_status
 provides_hooks:
   - pre_llm_call
 config_schema:

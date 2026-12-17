@@ -19,6 +19,10 @@ Never include a real Garmin Personal API key, access token or health data in a r
 
 - **The Garmin Personal API key.** Read through Hermes' secret route (`get_secret`, per profile) on each request,
   stored by Hermes in the profile's `.env`. The plugin never writes, logs or returns it, and never reads it from files.
+- **Chat and slash commands never take the key.** `/garmin` and the `coach_onboarding_status` tool refuse text that
+  looks like a key or token (and any argument named like one) without using, saving or repeating it, and tell
+  the user to replace that key. The skill tells the model never to ask for the key in chat; when the key is
+  missing, Hermes' own masked "Skill setup" prompt collects it outside the transcript.
 - **The access token.** Exchanged from the key, kept in memory only, renewed before it expires. Never logged,
   written to disk or returned by the panel routes. Error messages are scrubbed of the key and the token.
 - **Your health and activity data.** Fetched read-only from `personal.connectapi.garmin.com` (or `.cn`), cached in

@@ -21,7 +21,8 @@ const ID = 'garmin-trainer'
 const ROUTE = '/garmin'
 const DAYS = 28
 const KEY_PAGE = 'https://connect.garmin.com/app/settings/personalApiToken'
-const KEY_ENV = 'GARMIN_PERSONAL_API_KEY'
+// Hermes' masked prompt for the plugin's settings: the key is never on a command line.
+const KEY_COMMAND = 'hermes plugins config garmin-trainer'
 // The manifest's config_schema `api_key` (type: secret) renders as a masked field on this plugin's own page
 // in Settings › Plugins; Desktop saves it to the profile's .env. The page is addressed by the agent key.
 const SETTINGS_PATH_TEXT = 'Settings › Plugins › garmin-trainer'
@@ -808,7 +809,7 @@ function openKeySettings(profile) {
 }
 
 function CopyCommand() {
-  const command = `hermes config set ${KEY_ENV} <your key>`
+  const command = KEY_COMMAND
   const [copied, setCopied] = useState(false)
   return jsxs('div', {
     className: 'gc-command',

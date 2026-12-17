@@ -80,15 +80,18 @@ hermes plugins enable garmin-trainer
 ```
 
 The installer asks for `GARMIN_PERSONAL_API_KEY` with a masked prompt and saves it to your profile's `.env`.
-To set or replace it later: ` hermes config set GARMIN_PERSONAL_API_KEY <key>` (the leading space keeps it out
-of most shells' history).
+To set or replace it later: `hermes plugins config garmin-trainer` (a masked prompt, so the key never lands on a
+command line or in your shell history).
 
 ### Check it
 
 In any chat, `/garmin status` exchanges the key for an access token and shows when it expires. `/garmin today`
-prints today's overview.
+prints today's overview. `/garmin setup` walks you through creating your coach (key check, coach preset, goal and
+training week, first sync); in a conversation, *"set up my Garmin coach"* does the same through
+`coach_onboarding_status`.
 
-Never paste the key into a chat message: messages go to your model provider.
+Never paste the key into a chat message: messages go to your model provider. No chat or command path takes the
+key: text that looks like one is refused and not repeated, and you are told to replace that key.
 
 Then just ask:
 
@@ -122,6 +125,7 @@ All tools are read-only against Garmin. Dates are your local calendar days and d
 | `coach_generate_plan` | Generates and saves 1-8 weeks of sessions from the active preset, sized from your synced training volume |
 | `coach_check_in` | Judges today's readiness against your baseline with the preset's rules; keeps, scales, swaps or skips today's session and logs why |
 | `coach_export_calendar` | Writes the plan to an `.ics` file for your calendar app |
+| `coach_onboarding_status` | Guided first-run setup (key check, coach, goal and week, first sync). Available before a key is saved; never takes the key |
 
 Responses are compact summaries made for a model to read: units in the field names (`_bpm`, `_km`, `_ms`),
 durations as `h:mm`, local times, and no GPS coordinates, profile or social fields. Every data tool takes

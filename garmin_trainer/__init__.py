@@ -35,16 +35,19 @@ def register(ctx) -> None:
     from .commands import handle
     from .context import DailyContext
     from .runtime import RUNTIME, key_configured
-    from .tools import TOOLS
+    from .tools import NO_KEY_TOOLS, TOOLS
 
     RUNTIME.bind(ctx.get_config)
     _uncached_check(key_configured)
     for name, schema, handler, emoji in TOOLS:
+        if name in NO_KEY_TOOLS:  # setup itself: offered before a key exists
+            ctx.register_tool(name=name, toolset=TOOLSET, schema=schema, handler=handler, emoji=emoji)
+            continue
         ctx.register_tool(name=name, toolset=TOOLSET, schema=schema, handler=handler,
                           check_fn=key_configured, requires_env=["GARMIN_PERSONAL_API_KEY"], emoji=emoji)
     ctx.register_hook("pre_llm_call", DailyContext(RUNTIME))
-    ctx.register_command("garmin", handler=handle, args_hint="[status|today|help]",
-                         description="Garmin Trainer: status, today's overview, help")
+    ctx.register_command("garmin", handler=handle, args_hint="[status|today|setup|help]",
+                         description="Garmin Trainer: status, today's overview, guided setup, help")
     ctx.register_skill("garmin", SKILL_DIR / "SKILL.md",
                        description="Use and interpret Garmin sleep, HRV, Body Battery, stress, training intensity and fitness age data")
     ctx.register_automation_blueprint(

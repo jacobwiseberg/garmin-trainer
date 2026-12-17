@@ -1,4 +1,4 @@
-"""Model-facing tools. All read-only; each returns a JSON string and never raises."""
+"""Model-facing tools. All read-only against Garmin; each returns a JSON string and never raises."""
 
 from __future__ import annotations
 
@@ -293,7 +293,7 @@ def sync_history(args: dict) -> dict:
     result = sync.sync(RUNTIME.client(), store, RUNTIME.today(), days=days,
                        baselines=args.get("baselines", True) is not False, utc_to=RUNTIME.tz())
     result["stored_in"] = "<HERMES_HOME>/plugin-data/garmin-trainer/trainer.db (local, unencrypted)"
-    return result
+    return _hinted(result, store)
 
 
 def _coach():
@@ -301,20 +301,82 @@ def _coach():
     return coach, storage.open_store(), presets.load()
 
 
+def _hinted(result: dict, store: Any) -> dict:
+    """Add the one-time setup nudge while onboarding is unfinished."""
+    from . import onboarding
+    hint = onboarding.suggestion(RUNTIME, store)
+    if hint:
+        result["setup"] = hint
+    return result
+
+
+# Argument names a credential could arrive under. The onboarding tool takes none of them.
+_SECRET_ARG = ("key", "token", "secret", "password", "bearer", "credential", "auth")
+
+
+def _secret_in(args: dict) -> bool:
+    from . import onboarding
+    known = tuple(k for k in (RUNTIME.api_key(),) if k)
+    for name, value in args.items():
+        lowered = str(name).lower()
+        if lowered != "verify_key" and any(word in lowered for word in _SECRET_ARG):
+            return True
+        values = value if isinstance(value, (list, tuple)) else [value]
+        if any(onboarding.looks_like_secret(v, known=known) for v in values if isinstance(v, str)):
+            return True
+    return False
+
+
+@_tool
+def onboarding_status(args: dict) -> dict:
+    """Guided setup: where the user is, the next step, and the profile, preset, key check and first sync."""
+    from . import onboarding
+    coach, store, catalog = _coach()
+    out: dict[str, Any] = {}
+    if _secret_in(args):
+        # Never use, store or repeat it; the rest of the call is ignored too.
+        return {"refused": True, "warning": onboarding.KEY_IN_CHAT_WARNING,
+                "onboarding": onboarding.status(RUNTIME, store, catalog)}
+    if args.get("reset"):
+        onboarding.reset(store)
+    if "skip" in args:
+        onboarding.skip(store, bool(args["skip"]))
+    if str(args.get("preset_id") or "").strip():
+        out["preset"] = onboarding.choose_preset(store, catalog, str(args["preset_id"]))
+    fields = {k: args.get(k) for k in ("goal", "days_per_week", "week_starts_on", "available_days", "sport")}
+    fields["notes"] = args.get("constraints")
+    if any(v not in (None, "", []) for v in fields.values()):
+        out["profile"] = onboarding.save_profile(RUNTIME, store, **fields)
+    if args.get("verify_key"):
+        out["key_check"] = onboarding.verify_key(RUNTIME, store)
+    if args.get("initial_sync"):
+        out["initial_sync"] = onboarding.initial_sync(RUNTIME, store, catalog,
+                                                      build_plan=args.get("build_plan", True) is not False)
+        out["initial_sync"].pop("onboarding", None)
+    state = onboarding.status(RUNTIME, store, catalog)
+    out["onboarding"] = state
+    if state["current_step"] == "api_key":
+        out["how_to_add_key"] = {"steps": list(onboarding.KEY_STEPS), "where": list(onboarding.KEY_WHERE)}
+    out["assistant_rules"] = ("Never ask the user to type or paste the API key into this chat, and never repeat one. "
+                              "Point them to a secure field from how_to_add_key, then call this tool with "
+                              "verify_key=true.")
+    return out
+
+
 @_tool
 def set_preset(args: dict) -> dict:
     """Show the coach presets, or switch the active one."""
     coach, store, catalog = _coach()
     if not str(args.get("preset_id") or "").strip():
-        return coach.preset_overview(store, catalog)
-    return coach.set_preset(store, catalog, str(args["preset_id"]))
+        return _hinted(coach.preset_overview(store, catalog), store)
+    return _hinted(coach.set_preset(store, catalog, str(args["preset_id"])), store)
 
 
 @_tool
 def generate_plan(args: dict) -> dict:
     """Generate and save weekly training plans from the active preset."""
     coach, store, catalog = _coach()
-    return coach.generate_plan(RUNTIME, store, catalog, args)
+    return _hinted(coach.generate_plan(RUNTIME, store, catalog, args), store)
 
 
 @_tool
@@ -322,8 +384,8 @@ def check_in(args: dict) -> dict:
     """Judge today's readiness and adapt today's planned session."""
     coach, store, catalog = _coach()
     day = parse_day(args["date"], RUNTIME.today()) if args.get("date") else None
-    return coach.check_in(RUNTIME, store, catalog, day=day, sync_first=args.get("sync", True) is not False,
-                          recheck=bool(args.get("recheck")))
+    return _hinted(coach.check_in(RUNTIME, store, catalog, day=day, sync_first=args.get("sync", True) is not False,
+                                  recheck=bool(args.get("recheck"))), store)
 
 
 @_tool
@@ -505,4 +567,30 @@ TOOLS: tuple[tuple[str, dict, Callable[..., str], str], ...] = (
         "how plans reach a calendar.",
         {"weeks": {"type": "integer", "minimum": 1, "maximum": 12, "description": "Weeks to include."}}),
      export_calendar, "📆"),
+    ("coach_onboarding_status", _schema(
+        "coach_onboarding_status",
+        "Guided first-run setup for the Garmin coach, available before a key is saved. Without arguments: the "
+        "four steps (API key, coach preset, goal and training week, first history sync), which are done, and "
+        "what to do next. With arguments it also does steps: preset_id chooses the coach; goal, days_per_week, "
+        "week_starts_on, available_days, sport and constraints save the profile; verify_key tests the saved key "
+        "read-only; initial_sync runs the first 90-day sync, computes baselines and (build_plan) plans the "
+        "first week. It never takes the API key: the user enters it in a secure field (how_to_add_key), "
+        "never in the chat.",
+        {"preset_id": {"type": "string", "description": "Coach preset to choose, e.g. 'injury-averse'."},
+         "goal": {"type": "string", "description": "Primary goal, e.g. '10k in March'."},
+         "days_per_week": {"type": "integer", "minimum": 1, "maximum": 7},
+         "week_starts_on": {"type": "string", "enum": ["monday", "sunday", "saturday"]},
+         "available_days": {"type": "array", "items": {"type": "string"},
+                            "description": "Weekdays the user can train, e.g. ['sun', 'tue', 'thu']."},
+         "sport": {"type": "string", "enum": ["running", "cycling", "swimming", "strength", "general"]},
+         "constraints": {"type": "string", "description": "Free-text limits, e.g. 'left knee: no downhill'."},
+         "verify_key": {"type": "boolean", "description": "Test the saved key with a read-only call."},
+         "initial_sync": {"type": "boolean", "description": "Run the first history sync and compute baselines."},
+         "build_plan": {"type": "boolean", "description": "With initial_sync: also plan the first week (default true)."},
+         "skip": {"type": "boolean", "description": "true hides setup reminders; false shows them again."},
+         "reset": {"type": "boolean", "description": "Restart the walkthrough (data, coach and plans are kept)."}}),
+     onboarding_status, "🧭"),
 )
+
+# Usable before a key is saved: setup must be reachable by a brand-new user.
+NO_KEY_TOOLS = frozenset({"coach_onboarding_status"})

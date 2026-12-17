@@ -66,7 +66,11 @@ def test_registrations_match_the_manifest(ctx):
     assert sorted(ctx.tools) == sorted(MANIFEST["provides_tools"])
     assert sorted(ctx.hooks) == sorted(MANIFEST["provides_hooks"])
     required = [e["name"] for e in MANIFEST["requires_env"]]
-    assert all(t["requires_env"] == required for t in ctx.tools.values())
+    keyed = {n: t for n, t in ctx.tools.items() if n != "coach_onboarding_status"}
+    assert all(t["requires_env"] == required for t in keyed.values())
+    # setup must be reachable before a key exists: no key check, no env requirement
+    setup = ctx.tools["coach_onboarding_status"]
+    assert setup.get("check_fn") is None and not setup.get("requires_env")
     assert set(MANIFEST["config_schema"]) == {"api_key", "region", "timezone", "week_starts_on", "inject_daily_context"}
     # The Desktop settings form stores the key under the same env name the plugin reads.
     api_key = MANIFEST["config_schema"]["api_key"]
@@ -187,7 +191,8 @@ def test_key_check_is_not_cached_by_hermes(monkeypatch):
     monkeypatch.setitem(sys.modules, "tools.registry", registry)
     recording = _load_and_register()
     from garmin_trainer.runtime import key_configured
-    assert marked and all(t["check_fn"] in marked for t in recording.tools.values())
+    assert marked and all(t["check_fn"] in marked for n, t in recording.tools.items()
+                          if n != "coach_onboarding_status")
     assert marked[0].__name__ == key_configured.__name__
 
 
@@ -237,13 +242,13 @@ def test_status_without_key(runtime, monkeypatch):
     monkeypatch.setattr(runtime, "_key_provider", lambda: None)
     out = commands.handle("")
     assert "API key: not set" in out
-    assert out.index("Settings > Plugins > garmin-trainer") < out.index("hermes config set")
+    assert out.index("Settings > Plugins > garmin-trainer") < out.index("hermes plugins config garmin-trainer")
 
 
 def test_help(runtime):
     out = commands.handle("help")
     assert "/garmin today" in out
-    assert out.index("Settings > Plugins > garmin-trainer") < out.index("hermes config set")
+    assert out.index("Settings > Plugins > garmin-trainer") < out.index("hermes plugins config garmin-trainer")
     assert commands.handle("nonsense") == commands.HELP
 
 

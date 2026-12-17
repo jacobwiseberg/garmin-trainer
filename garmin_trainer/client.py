@@ -31,7 +31,7 @@ KEY_PAGE = "https://connect.garmin.com/app/settings/personalApiToken"
 KEY_ENV = "GARMIN_PERSONAL_API_KEY"
 # Where a user stores the key without a terminal: the plugin's settings form in Hermes Desktop.
 KEY_SETTINGS = "Hermes Desktop: Settings > Plugins > garmin-trainer > Garmin Personal API key"
-KEY_CLI = f"hermes config set {KEY_ENV} <key>"
+KEY_CLI = "hermes plugins config garmin-trainer"  # masked prompt; never the key on a command line
 
 # Re-exchange this long before the token's ``exp`` so a request never races the expiry.
 REFRESH_MARGIN_S = 300

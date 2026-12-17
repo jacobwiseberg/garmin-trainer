@@ -21,9 +21,20 @@ All notable changes to the `garmin-trainer` plugin are documented here. The form
   plugin settings write. Errors are replaced with fixed messages that never contain the value; there is no
   fallback file.
 - `Store.clear_value`.
+- `/garmin setup`: the onboarding checklist with the next step, and subcommands for each step (`verify`,
+  `preset`, `goal`, `days`, `week`, `available`, `notes`, `sync`, `skip`, `reset`). `/garmin status` and the
+  coach tools suggest it once while setup is unfinished.
+- `coach_onboarding_status` tool, registered without the key check so a brand-new user's model can run setup:
+  reports the steps and does them (preset, profile, read-only key check, first sync and first week). It has no
+  key parameter and refuses any key-shaped argument without using, storing or repeating it.
+- The garmin skill declares `GARMIN_PERSONAL_API_KEY` in `required_environment_variables`, so Hermes opens its
+  masked setup prompt when the key is missing, and explains the first-run walkthrough.
 
 ### Changed
 
+- Terminal instructions now use `hermes plugins config garmin-trainer` (a masked prompt) instead of
+  `hermes config set GARMIN_PERSONAL_API_KEY <key>`, which put the key on the command line and in shell history.
+  Covers the README, the skill, error messages and the panel's copyable command.
 - The coach's first day of the week now comes from the onboarding profile when one is saved, then the
   `week_starts_on` plugin setting, then Monday.
 

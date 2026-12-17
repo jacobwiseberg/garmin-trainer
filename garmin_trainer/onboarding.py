@@ -23,6 +23,7 @@ it should use.
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timezone
 from typing import Any, Callable, Mapping, Optional
 
@@ -41,6 +42,7 @@ STEP_TITLES = {
 COMPLETE_KEY = "onboarding_complete"
 STEP_KEY = "onboarding_step"
 SKIPPED_KEY = "onboarding_skipped"
+SUGGESTED_KEY = "onboarding_suggested"
 VERIFIED_KEY = "key_verified_at"
 EXPIRES_KEY = "key_expires_at"
 
@@ -63,6 +65,35 @@ KEY_WHERE = (
     "Chat: Hermes opens a masked 'Skill setup' prompt when the garmin skill needs the key; type it there, "
     "never in the message box",
 )
+
+
+KEY_IN_CHAT_WARNING = (
+    "That looks like an API key or token, so it was not used or saved, and it is not repeated here. Anything "
+    "typed into a chat or command line stays in the transcript and is sent to the model provider: delete that key "
+    f"in Garmin Connect ({KEY_PAGE}), create a new one, and save the new one in a secure field instead: "
+    + "; ".join(KEY_WHERE) + ".")
+
+# Key-shaped text: a JWT, an "ApiKey"/"Bearer" credential, or one long unbroken run of key characters
+# mixing letters and digits (Garmin's Personal API keys are long opaque strings).
+_JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")
+_AUTH_RE = re.compile(r"\b(?:Bearer|ApiKey)\s+\S{12,}", re.IGNORECASE)
+_TOKEN_RE = re.compile(r"[A-Za-z0-9._~+/=-]{28,}")
+
+
+def looks_like_secret(text: Any, *, known: tuple[str, ...] = ()) -> bool:
+    """Whether ``text`` contains a credential: one of ``known``, or something shaped like one."""
+    if not isinstance(text, str) or not text:
+        return False
+    if any(k and k in text for k in known):
+        return True
+    if _JWT_RE.search(text) or _AUTH_RE.search(text):
+        return True
+    for run in _TOKEN_RE.findall(text):
+        if run.startswith(("/", "~", "./")) or run.lower().startswith(("http", "www.")):
+            continue  # a path or a URL
+        if any(c.isalpha() for c in run) and any(c.isdigit() for c in run):
+            return True
+    return False
 
 
 def _utc_now() -> datetime:
@@ -172,7 +203,8 @@ def next_step_text(step: Optional[str], key: Mapping[str, Any]) -> str:
             return ("Your Garmin key has expired. Create a new one and save it in a secure field "
                     f"({KEY_WHERE[0]}; or {KEY_WHERE[1]}). Never paste it into the chat.")
         if key.get("configured"):
-            return "A key is saved but not verified yet: test the connection (coach_onboarding_status with verify_key)."
+            return ("A key is saved but not verified yet: test the connection (/garmin setup verify, or "
+                    "coach_onboarding_status with verify_key).")
         return (f"Create a Garmin Personal API key ({KEY_PAGE}) and save it in a secure field: {KEY_WHERE[0]}; "
                 f"or {KEY_WHERE[1]}. Never paste it into the chat.")
     if step == "preset":
@@ -323,6 +355,18 @@ def initial_sync(rt: Any, store: Store, catalog: Optional[presets.Catalog] = Non
     return out
 
 
+def suggestion(rt: Any, store: Store) -> Optional[dict]:
+    """A one-time nudge towards setup while onboarding is incomplete; None afterwards or once complete."""
+    if store.value(COMPLETE_KEY) is True or store.value(SUGGESTED_KEY) or store.value(SKIPPED_KEY):
+        return None
+    state = status(rt, store)
+    if state["complete"]:
+        return None
+    _put(store, SUGGESTED_KEY, True)
+    return {"hint": "Coach setup is not finished. Run /garmin setup, or ask Hermes to set up your Garmin coach.",
+            "next_step": state["current_step"], "next": state["next"]}
+
+
 def skip(store: Store, skipped: bool = True) -> None:
     """Hide the walkthrough (the panel stops opening it); the steps keep their state."""
     _put(store, SKIPPED_KEY, bool(skipped))
@@ -330,9 +374,10 @@ def skip(store: Store, skipped: bool = True) -> None:
 
 def reset(store: Store) -> None:
     """Start the walkthrough again. Data, presets and plans are kept; only the position is cleared."""
-    for key in (COMPLETE_KEY, STEP_KEY, SKIPPED_KEY, VERIFIED_KEY, EXPIRES_KEY):
+    for key in (COMPLETE_KEY, STEP_KEY, SKIPPED_KEY, SUGGESTED_KEY, VERIFIED_KEY, EXPIRES_KEY):
         store.clear_value(key)
 
 
-__all__ = ["STEPS", "KEY_ENV", "KEY_STEPS", "KEY_WHERE", "status", "key_state", "verify_key", "choose_preset",
+__all__ = ["STEPS", "KEY_ENV", "KEY_STEPS", "KEY_WHERE", "KEY_IN_CHAT_WARNING", "looks_like_secret", "suggestion",
+           "status", "key_state", "verify_key", "choose_preset",
            "save_profile", "initial_sync", "skip", "reset", "next_step_text"]

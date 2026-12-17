@@ -59,9 +59,10 @@ def test_rejected_key_gives_actionable_message_without_secret(fake, make_client,
     with pytest.raises(AuthError) as err:
         make_client().token()
     message = str(err.value)
-    assert KEY_PAGE in message and "GARMIN_PERSONAL_API_KEY" in message
+    assert KEY_PAGE in message and "hermes plugins config garmin-trainer" in message
+    assert "<key>" not in message  # never a command with the key on the command line
     # Desktop's settings field first, the terminal command as the alternative.
-    assert message.index("Settings > Plugins > garmin-trainer") < message.index("hermes config set")
+    assert message.index("Settings > Plugins > garmin-trainer") < message.index("hermes plugins config garmin-trainer")
     assert API_KEY not in message
     assert len(fake.calls(TOKEN_PATH)) == 1  # never retried
 
@@ -70,7 +71,7 @@ def test_missing_key(make_client):
     with pytest.raises(NotConfiguredError) as err:
         make_client(key=lambda: "  ").get(SLEEP)
     message = str(err.value)
-    assert message.index("Settings > Plugins > garmin-trainer") < message.index("hermes config set")
+    assert message.index("Settings > Plugins > garmin-trainer") < message.index("hermes plugins config garmin-trainer")
 
 
 def test_revoked_token_is_re_exchanged_once(fake, make_client):

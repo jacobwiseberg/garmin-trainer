@@ -1,6 +1,11 @@
 ---
 name: garmin
-description: Answer questions about the user's sleep, recovery, HRV, Body Battery, stress, steps, heart rate, workouts, training intensity by heart-rate zone, fitness age and weight from their Garmin watch, and write readiness briefs. Use when the user asks how they slept, whether they are recovered or should train, about a run or ride, or about trends in their health metrics.
+description: Answer questions about the user's sleep, recovery, HRV, Body Battery, stress, steps, heart rate, workouts, training intensity by heart-rate zone, fitness age and weight from their Garmin watch, and write readiness briefs. Use when the user asks how they slept, whether they are recovered or should train, about a run or ride, about trends in their health metrics, or wants to set up their Garmin coach.
+required_environment_variables:
+  - name: GARMIN_PERSONAL_API_KEY
+    prompt: Garmin Personal API key (read-only; typed here it never reaches the chat)
+    help: "Garmin Connect on the web: Settings > Personal API Key (https://connect.garmin.com/app/settings/personalApiToken). Garmin shows it once; it expires after the 30-365 days you pick."
+    required_for: the garmin_* and coach_* tools
 ---
 
 # Garmin Connect data
@@ -90,6 +95,31 @@ When asked for a brief (or run by the morning readiness automation): call `garmi
 Battery at wake, any unfavourable flags, and one practical suggestion (for example "keep today easy"
 or "good day for the planned intervals"). Base the suggestion on the flags, not on a single value.
 
+## First-run setup
+
+When the user is new, asks to "set up" or "create" their coach, or a tool result carries a `setup` hint,
+walk them through setup with `coach_onboarding_status` (it works before a key is saved). Call it without
+arguments first and follow `onboarding.current_step`, one step per turn:
+
+1. **API key** (`api_key`). Explain `how_to_add_key.steps` briefly (Garmin Connect on the web, Settings,
+   Personal API Key; read-only; shown once; expires after 30-365 days). Then point to one secure place from
+   `how_to_add_key.where`. **Never ask for the key in the chat, never accept one typed there, and never
+   repeat one.** If Hermes shows a masked "Skill setup" prompt for `GARMIN_PERSONAL_API_KEY`, the user
+   types it there. If the user pastes a key into the chat anyway, do not use it: tell them to delete that key
+   in Garmin Connect and create a new one (the old one is now in the transcript). Once they say it is saved,
+   call `coach_onboarding_status` with `verify_key: true`.
+2. **Coach** (`preset`). Describe the four presets in one line each from `onboarding.presets` and suggest
+   one from what you know (Injury-Averse after an injury, Minimum Effective Dose when short on time). Save
+   the choice with `preset_id`.
+3. **Goal and week** (`profile`). Ask for the primary goal, training days per week, the first day of their
+   week (suggest Sunday where the work week starts on Sunday) and, optionally, the days they can train and
+   any limits. Save with `goal`, `days_per_week`, `week_starts_on`, `available_days`, `constraints`.
+4. **First sync** (`initial_sync`). Call with `initial_sync: true` (90 days of history, baselines, and the
+   first week's plan). Show the plan as a compact table and mention `coach_check_in` for each morning and
+   `coach_export_calendar` for their calendar.
+
+The same steps exist as `/garmin setup` in any chat and as a walkthrough card in the Desktop panel.
+
 ## Coaching (presets, plans, check-ins)
 
 The `coach_*` tools add a coach on top of the data. Everything they decide is deterministic plugin code;
@@ -124,7 +154,7 @@ your job is to explain it in the active preset's voice.
   (Settings, Personal API Key; it is shown once and expires). In Hermes Desktop they paste it in
   Settings > Plugins > garmin-trainer > Garmin Personal API key and select Save settings (the Garmin
   panel's "Add your API key" button opens that page); from a terminal,
-  `hermes config set GARMIN_PERSONAL_API_KEY <key>`. Never ask the user to paste the key into the
+  `hermes plugins config garmin-trainer` (masked prompt). Never ask the user to paste the key into the
   chat: chat messages go to the model provider.
 - **No data:** the watch may not have synced, or the metric needs a compatible device.
 - **Rate limit or server errors:** wait and retry later with a shorter range.

@@ -31,10 +31,9 @@ def test_panel_renders_the_coaching_hub():
 
 def test_panel_never_touches_credentials():
     code = _code_only(PLUGIN_JS.read_text(encoding="utf-8"))
-    # Allowed, once each: Garmin's key page (opened in the browser), the env var's name (shown in the
-    # setup command) and onboarding copy promising the password is never used.
-    allowed = ("'https://connect.garmin.com/app/settings/personalApiToken'", "'GARMIN_PERSONAL_API_KEY'",
-               "your password is never used")
+    # Allowed, once each: Garmin's key page (opened in the browser) and onboarding copy promising the
+    # password is never used.
+    allowed = ("'https://connect.garmin.com/app/settings/personalApiToken'", "your password is never used")
     for text in allowed:
         assert code.count(text) == 1, text
         code = code.replace(text, "")
