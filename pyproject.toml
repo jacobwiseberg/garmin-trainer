@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "garmin-trainer"
-version = "0.1.0"
-description = "Garmin training plugin for Hermes Agent, built on Garmin's Personal API (unofficial)"
+version = "0.2.0"
+description = "Garmin data and a readiness-driven training coach for Hermes Agent, built on Garmin's Personal API (unofficial)"
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Jacob Wiseberg" }, { name = "adrianlaborda" }]

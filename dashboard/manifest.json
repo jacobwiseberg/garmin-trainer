@@ -1,9 +1,9 @@
 {
   "name": "garmin-trainer",
   "label": "Garmin Trainer",
-  "description": "Read-only Garmin readiness overview for the Hermes Desktop panel.",
+  "description": "Garmin readiness and coaching hub for the Hermes Desktop panel.",
   "icon": "Activity",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "tab": {"hidden": true},
   "api": "plugin_api.py"
 }

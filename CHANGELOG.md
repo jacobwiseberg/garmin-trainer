@@ -6,6 +6,10 @@ All notable changes to the `garmin-trainer` plugin are documented here. The form
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
+First release of `garmin-trainer`: the coaching layer on top of the data plugin.
+
 ### Added
 
 - Local SQLite storage (`garmin_trainer/storage.py`) at `<HERMES_HOME>/plugin-data/garmin-trainer/trainer.db`,
@@ -123,3 +127,5 @@ First release.
   runs the tests on Python 3.11 and 3.13 and validates the plugin against the latest stable Hermes release.
 
 [0.1.0]: https://github.com/adrianlaborda/hermes-garmin/releases/tag/v0.1.0
+[Unreleased]: https://github.com/jacobwiseberg/garmin-trainer/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/jacobwiseberg/garmin-trainer/releases/tag/v0.2.0

@@ -15,6 +15,12 @@ On top of the raw numbers it computes your own baselines, so Hermes can say "ove
 baseline, resting heart rate up 6 bpm" or "zone 4-5 time 2.1x your 4-week average" instead of guessing from one
 night.
 
+And it coaches: pick a coach preset (*The Physiologist*, *The Drill Sergeant*, *Minimum Effective Dose* or
+*Injury-Averse*), let it plan your weeks from your own recent training, and check in each morning. The coach
+compares last night's HRV, resting heart rate, sleep and Body Battery with your baseline using the preset's
+rules, then keeps, scales, swaps or skips today's session, logs why, and exports the plan to your calendar. History
+and plans stay in a local database in your Hermes profile. See [Coaching](#coaching).
+
 > **Unofficial.** This is a community project. It is not affiliated with, endorsed by or supported by Garmin
 > or Nous Research. Garmin and Garmin Connect are trademarks of Garmin Ltd. or its subsidiaries.
 
@@ -442,24 +448,25 @@ range limits), `summaries.py` (raw DTO to compact dict), `trends.py` (baseline m
 intensity distribution and fitness age), `reports.py` (multi-call
 overview and trends), and the Hermes surfaces in `tools.py`, `context.py` and `commands.py`. `panel.py` builds the
 Desktop panel's payloads from the same reports; `dashboard/plugin_api.py` serves them and `desktop/plugin.js`
-draws them. Install `fastapi` in the test environment to also run the routes over HTTP.
+draws them. The coach lives in `storage.py` (SQLite schema and migrations), `sync.py` (history and
+baselines), `presets.py` with `presets/*.json`, `readiness.py` (rules), `planner.py`, `ics.py` and `coach.py`
+(the services the tools and the panel share). Install `fastapi` in the test environment to also run the routes
+over HTTP; with Node installed, `tests/test_desktop_js.py` also renders the panel's coaching hub.
 
 ## Roadmap
 
-`garmin-trainer` grows a coaching layer on top of the read-only data plugin, one reviewed commit at a time:
+Shipped in 0.2.0: local history and baselines, coach presets, plans, check-ins with an adaptation log, `.ics`
+export and the Desktop coaching hub. Next:
 
-- persistent local storage (SQLite under the profile's `plugin-data/garmin-trainer/`) for metric history,
-  baselines, goals, generated plans and an adaptation log;
-- swappable coach presets (persona, training philosophy, HRV / Body Battery / sleep readiness rules);
-- coach tools (`coach_set_preset`, `coach_generate_plan`, `coach_check_in`) and `.ics` calendar export, since
-  Garmin's Personal API is read-only;
-- a Desktop coaching hub: preset switcher, weekly plan next to readiness, "Check Today's Workout".
+- mark sessions completed automatically by matching them to synced activities;
+- feed the adaptation log back into planning (repeated swaps shrink the next week);
+- a morning check-in automation blueprint next to the readiness brief;
+- a prefix for the `garmin_*` tools, so this plugin can coexist with `garmin-connect`.
 
 **Upstream first.** We plan to offer the coaching layer to [adrianlaborda/hermes-garmin](https://github.com/adrianlaborda/hermes-garmin)
 as a pull request before anything else. If it is not taken upstream, `garmin-trainer` may ship on its own as a
 clearly attributed fork (named `Derived from garmin-connect` in any catalog listing, per the Hermes catalog's
-one-listing-per-lineage rule). The `garmin_*` tool names may get a prefix before then to remove the clash
-described above.
+one-listing-per-lineage rule).
 
 ## License
 
