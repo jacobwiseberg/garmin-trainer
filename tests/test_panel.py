@@ -1,4 +1,4 @@
-"""The Desktop panel payloads (hermes_garmin.panel) and their routes (dashboard/plugin_api.py)."""
+"""The Desktop panel payloads (garmin_trainer.panel) and their routes (dashboard/plugin_api.py)."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ import httpx
 import pytest
 
 from conftest import API_KEY, ROOT, TODAY, TZ, fixture, make_jwt
-from hermes_garmin import panel
-from hermes_garmin.client import TOKEN_PATH
+from garmin_trainer import panel
+from garmin_trainer.client import TOKEN_PATH
 
 DAY = TODAY.isoformat()
 DAYS = [TODAY - timedelta(days=27 - i) for i in range(28)]
@@ -217,8 +217,8 @@ def test_cards_without_any_data_render_placeholders():
 
 
 def test_hermes_plugin_setting_reads_the_profile_config(monkeypatch):
-    from hermes_garmin import runtime as runtime_mod
-    config = {"plugins": {"entries": {"garmin-connect": {"settings": {"region": "china"}}}}}
+    from garmin_trainer import runtime as runtime_mod
+    config = {"plugins": {"entries": {"garmin-trainer": {"settings": {"region": "china"}}}}}
     module = types.ModuleType("hermes_cli.config")
     module.load_config_readonly = lambda: config
     monkeypatch.setitem(sys.modules, "hermes_cli", types.ModuleType("hermes_cli"))
@@ -251,7 +251,7 @@ def _load_api(monkeypatch):
         stub = types.ModuleType("fastapi")
         stub.APIRouter = _StubRouter
         monkeypatch.setitem(sys.modules, "fastapi", stub)
-    spec = importlib.util.spec_from_file_location("hermes_dashboard_plugin_garmin_connect_test",
+    spec = importlib.util.spec_from_file_location("hermes_dashboard_plugin_garmin_trainer_test",
                                                   ROOT / "dashboard" / "plugin_api.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -287,7 +287,7 @@ def test_plugin_api_routes(api, monkeypatch):
 
 def test_plugin_api_package_is_private(api):
     # Loaded by path under its own name: never shadows or rebinds the agent half's modules.
-    assert api._PACKAGE_NAME.startswith("_garmin_connect_panel_")
+    assert api._PACKAGE_NAME.startswith("_garmin_trainer_panel_")
     assert api.panel.__name__ == api._PACKAGE_NAME + ".panel"
 
 
@@ -295,10 +295,10 @@ def test_plugin_api_over_http(api):
     testclient = pytest.importorskip("fastapi.testclient")
     from fastapi import FastAPI
     app = FastAPI()
-    app.include_router(api.router, prefix="/api/plugins/garmin-connect")
+    app.include_router(api.router, prefix="/api/plugins/garmin-trainer")
     http = testclient.TestClient(app)
     for path in ("/overview", "/today", "/trends?days=28", "/series?metric=hrv&days=28", "/status?check=true"):
-        response = http.get("/api/plugins/garmin-connect" + path)
+        response = http.get("/api/plugins/garmin-trainer" + path)
         assert response.status_code == 200, path
         assert response.json()["state"] == "ok", path
         assert API_KEY not in response.text

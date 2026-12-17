@@ -1,10 +1,23 @@
 # Changelog
 
-All notable changes to the `garmin-connect` plugin are documented here. The format is based on
+All notable changes to the `garmin-trainer` plugin are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Forked from [adrianlaborda/hermes-garmin](https://github.com/adrianlaborda/hermes-garmin) and renamed to
+  `garmin-trainer` (repository `jacobwiseberg/garmin-trainer`): plugin ID, Python package (`garmin_trainer`),
+  settings path (`plugins.entries.garmin-trainer.settings`), panel routes (`/api/plugins/garmin-trainer/`),
+  data folder (`plugin-data/garmin-trainer/`) and Desktop titles. Tool names (`garmin_*`) and `/garmin` are
+  unchanged, so do not enable this plugin together with `garmin-connect`.
+- README: attribution to the original project, roadmap, trademark notice.
+
 ## [0.1.0] - 2026-11-06
+
+Released upstream as `garmin-connect` by adrianlaborda; entries below use the names of that release.
 
 First release.
 

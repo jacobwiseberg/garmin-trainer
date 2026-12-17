@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from hermes_garmin.dates import ArgError, chunks, resolve_range
+from garmin_trainer.dates import ArgError, chunks, resolve_range
 
 TODAY = date(2026, 11, 6)
 

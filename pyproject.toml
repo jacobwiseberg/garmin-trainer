@@ -3,18 +3,26 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "hermes-garmin"
+name = "garmin-trainer"
 version = "0.1.0"
-description = "Garmin Connect Personal API plugin for Hermes Agent (unofficial)"
+description = "Garmin training plugin for Hermes Agent, built on Garmin's Personal API (unofficial)"
 readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Jacob Wiseberg" }, { name = "adrianlaborda" }]
 requires-python = ">=3.11"
 dependencies = ["httpx>=0.27,<0.29"]
+
+[project.urls]
+Homepage = "https://github.com/jacobwiseberg/garmin-trainer"
+Source = "https://github.com/jacobwiseberg/garmin-trainer"
+Issues = "https://github.com/jacobwiseberg/garmin-trainer/issues"
+Upstream = "https://github.com/adrianlaborda/hermes-garmin"
 
 [project.optional-dependencies]
 test = ["pytest>=8,<10", "pyyaml>=6,<7", "fastapi>=0.110,<1"]
 
 [tool.setuptools]
-packages = ["hermes_garmin"]
+packages = ["garmin_trainer"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

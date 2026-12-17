@@ -1,4 +1,4 @@
-"""Garmin Connect for Hermes Agent, through Garmin's official Personal API (unofficial plugin)."""
+"""Garmin Trainer for Hermes Agent, through Garmin's official Personal API (unofficial plugin)."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def register(ctx) -> None:
                           check_fn=key_configured, requires_env=["GARMIN_PERSONAL_API_KEY"], emoji=emoji)
     ctx.register_hook("pre_llm_call", DailyContext(RUNTIME))
     ctx.register_command("garmin", handler=handle, args_hint="[status|today|help]",
-                         description="Garmin Connect: status, today's overview, help")
+                         description="Garmin Trainer: status, today's overview, help")
     ctx.register_skill("garmin", SKILL_DIR / "SKILL.md",
                        description="Use and interpret Garmin sleep, HRV, Body Battery, stress, training intensity and fitness age data")
     ctx.register_automation_blueprint(
@@ -65,7 +65,7 @@ def register(ctx) -> None:
             {"name": "deliver", "type": "enum", "label": "Where to deliver?", "default": "origin",
              "options": ("origin", "local", "telegram", "discord", "email"), "strict": False},
         ],
-        skills=("garmin-connect:garmin",),
+        skills=("garmin-trainer:garmin",),
         tags=("daily", "health", "garmin"),
     )
     ctx.on_unload(RUNTIME.close)

@@ -1,18 +1,19 @@
-name: garmin-connect
-label: Garmin Connect (unofficial)
+name: garmin-trainer
+label: Garmin Trainer (unofficial)
 kind: standalone
 version: "0.1.0"
-author: adrianlaborda
+author: jacobwiseberg
 license: MIT
-homepage: https://github.com/adrianlaborda/hermes-garmin
+homepage: https://github.com/jacobwiseberg/garmin-trainer
 description: >-
   Read-only Garmin Connect data (sleep, HRV, Body Battery, stress, steps, heart rate, activities, heart-rate
   zones, fitness age, weight) through Garmin's official Personal API, with deterministic baselines, training
-  intensity and trend flags. Unofficial.
+  intensity and trend flags. Forked from adrianlaborda/hermes-garmin (garmin-connect); do not enable both.
+  Unofficial.
 requires_hermes: ">=0.22.2"
 # Same variable as config_schema.api_key: requires_env makes `hermes plugins install` prompt for it and
 # Desktop's install toast flag it; it does not block loading or enabling. Desktop users enter it in the
-# api_key field of Settings > Plugins > garmin-connect.
+# api_key field of Settings > Plugins > garmin-trainer.
 requires_env:
   - name: GARMIN_PERSONAL_API_KEY
     description: >-

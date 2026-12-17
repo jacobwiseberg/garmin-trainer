@@ -1,4 +1,4 @@
-"""Heart-rate zones, training intensity distribution and fitness age (hermes_garmin.training)."""
+"""Heart-rate zones, training intensity distribution and fitness age (garmin_trainer.training)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from datetime import timedelta
 import pytest
 
 from conftest import TODAY, fixture
-from hermes_garmin import endpoints, tools, training
+from garmin_trainer import endpoints, tools, training
 
 ACTIVITIES = "/activitylist-service/activities/search/activities"
 ZONES = "/biometric-service/heartRateZones/v2"

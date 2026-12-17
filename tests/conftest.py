@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from hermes_garmin import reports  # noqa: E402
-from hermes_garmin.client import TOKEN_PATH, GarminClient  # noqa: E402
-from hermes_garmin.runtime import RUNTIME  # noqa: E402
+from garmin_trainer import reports  # noqa: E402
+from garmin_trainer.client import TOKEN_PATH, GarminClient  # noqa: E402
+from garmin_trainer.runtime import RUNTIME  # noqa: E402
 
 TODAY = date(2026, 11, 6)
 # 16:00 in Madrid; the fixture's watch last synced at 10:12 local, so today's totals are stale.

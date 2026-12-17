@@ -1,10 +1,9 @@
-# Garmin Connect for Hermes
+# Garmin Trainer for Hermes
 
-[![CI](https://github.com/adrianlaborda/hermes-garmin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adrianlaborda/hermes-garmin/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/adrianlaborda/hermes-garmin)](https://github.com/adrianlaborda/hermes-garmin/releases/latest)
+[![CI](https://github.com/jacobwiseberg/garmin-trainer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jacobwiseberg/garmin-trainer/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/jacobwiseberg/garmin-trainer)](https://github.com/jacobwiseberg/garmin-trainer/releases/latest)
 [![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A50.22.2-blue)](https://github.com/NousResearch/hermes-agent)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
-[![Hermes plugin catalog](https://img.shields.io/badge/Hermes%20catalog-garmin--connect-8a2be2)](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/garmin-connect.yaml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Your Garmin data in [Hermes Agent](https://github.com/NousResearch/hermes-agent): sleep, HRV, Body Battery,
@@ -19,11 +18,22 @@ night.
 > **Unofficial.** This is a community project. It is not affiliated with, endorsed by or supported by Garmin
 > or Nous Research. Garmin and Garmin Connect are trademarks of Garmin Ltd. or its subsidiaries.
 
+> **Forked from [adrianlaborda/hermes-garmin](https://github.com/adrianlaborda/hermes-garmin).**
+> `garmin-trainer` builds on adrianlaborda's MIT-licensed *Garmin Connect for Hermes* plugin (catalog name
+> `garmin-connect`): the Garmin client, summaries, baselines and trends, tools and Desktop panel are his work,
+> and his copyright notice is kept in [LICENSE](LICENSE). This fork adds a training/coaching layer on top
+> (see [Roadmap](#roadmap)).
+
+> [!WARNING]
+> **Do not install `hermes-garmin` (`garmin-connect`) and `garmin-trainer` at the same time.** Both register
+> the same `garmin_*` tools and `/garmin` command, so whichever loads last silently replaces the other.
+> Disable or remove one before enabling the other.
+
 **Requirements:** Hermes Agent 0.22.2 or later, Python 3.11 or later, a Garmin Connect account with a device
 that records the metrics you want. MIT licensed ([LICENSE](LICENSE)). Changes are listed in
 [CHANGELOG.md](CHANGELOG.md).
 
-![The Garmin panel in Hermes Desktop, light theme](docs/screenshots/pane-light.png)
+![The Garmin Trainer panel in Hermes Desktop, light theme](docs/screenshots/pane-light.png)
 
 *The Desktop panel. All screenshots in this README are rendered from synthetic test data, not a real account.*
 
@@ -38,16 +48,16 @@ that records the metrics you want. MIT licensed ([LICENSE](LICENSE)). Changes ar
 
 1. Open **Capabilities** in the sidebar, then the **Plugins** tab.
 2. Install the package:
-   - from the catalog: under **Plugin catalog** select **Browse**, find *Garmin Connect* (once it is listed)
+   - from the catalog: under **Plugin catalog** select **Browse**, find *Garmin Trainer* (once it is listed)
      and select **+ Add to this Agent**, then **Install** in the dialog; or
-   - from GitHub: select **Install from Git**, paste `https://github.com/adrianlaborda/hermes-garmin` in
+   - from GitHub: select **Install from Git**, paste `https://github.com/jacobwiseberg/garmin-trainer` in
      **Repository**, then **Install**.
 
    Leave **Enable agent plugin after install** checked: Desktop turns on both halves of the package (its
-   **Agent** and **Desktop** switches in the **Garmin** row) and the **Garmin** panel opens on the right. A
+   **Agent** and **Desktop** switches in the **Garmin Trainer** row) and the **Garmin Trainer** panel opens on the right. A
    toast saying the plugin needs `GARMIN_PERSONAL_API_KEY` is expected: that is the next step.
-3. Select **Add your API key** in the Garmin panel. It opens the plugin's own page, **Settings > Plugins >
-   garmin-connect** (also reachable with the gear in its row under Capabilities > Plugins). Paste the key in
+3. Select **Add your API key** in the Garmin Trainer panel. It opens the plugin's own page, **Settings > Plugins >
+   garmin-trainer** (also reachable with the gear in its row under Capabilities > Plugins). Paste the key in
    **Garmin Personal API key** and select **Save settings**. Desktop stores it in the profile's `.env`,
    never in `config.yaml`, and the field then shows it as set.
 4. Back in the panel, select **Check again**. No restart is needed: the panel and the plugin read the key on
@@ -59,8 +69,8 @@ When the key expires, the panel says so and the same button takes you to the fie
 ### From a terminal
 
 ```sh
-hermes plugins install adrianlaborda/hermes-garmin
-hermes plugins enable garmin-connect
+hermes plugins install jacobwiseberg/garmin-trainer
+hermes plugins enable garmin-trainer
 ```
 
 The installer asks for `GARMIN_PERSONAL_API_KEY` with a masked prompt and saves it to your profile's `.env`.
@@ -169,15 +179,15 @@ turns the lookup off. The plugin starts no other background process.
 
 It is **off by default** because it sends a summary of your health data to your model provider in every new
 session, including ones that have nothing to do with health. Turn it on in Desktop **Settings > Plugins >
-garmin-connect > Add today's Garmin status to chats**, or from a terminal:
+garmin-trainer > Add today's Garmin status to chats**, or from a terminal:
 
 ```sh
-hermes config set plugins.entries.garmin-connect.settings.inject_daily_context true
+hermes config set plugins.entries.garmin-trainer.settings.inject_daily_context true
 ```
 
 ### Morning readiness brief
 
-The plugin adds the automation blueprint **Morning readiness brief** (`garmin-connect:morning-readiness`). Schedule it
+The plugin adds the automation blueprint **Morning readiness brief** (`garmin-trainer:morning-readiness`). Schedule it
 from `/blueprint`, the dashboard or Desktop's automations: pick a time (leave a few minutes after waking for the
 watch to sync), the days, your training context and where to deliver it (Telegram, Discord, email, the chat you
 set it up from...). Each run calls `garmin_today` and `garmin_trends` and sends a few lines: sleep, HRV and
@@ -185,18 +195,18 @@ resting heart rate against your baseline, Body Battery at wake, flags, and one s
 
 ### Skill
 
-The bundled `garmin-connect:garmin` skill tells the agent which tool answers which question, how to read HRV, Body
+The bundled `garmin-trainer:garmin` skill tells the agent which tool answers which question, how to read HRV, Body
 Battery, stress and sleep scores against your own baseline, to check trends before concluding anything, and
 when to suggest seeing a doctor instead.
 
 ## Hermes Desktop panel
 
-The package also ships a **Garmin** panel for [Hermes Desktop](https://github.com/NousResearch/hermes-agent):
+The package also ships a **Garmin Trainer** panel for [Hermes Desktop](https://github.com/NousResearch/hermes-agent):
 one look at today's readiness next to your chat.
 
 | Dark theme | Before a key is set |
 |---|---|
-| ![The Garmin panel, dark theme](docs/screenshots/pane-dark.png) | ![The panel's setup steps when no key is set](docs/screenshots/setup.png) |
+| ![The Garmin Trainer panel, dark theme](docs/screenshots/pane-dark.png) | ![The panel's setup steps when no key is set](docs/screenshots/setup.png) |
 
 ![The full Garmin page in Hermes Desktop](docs/screenshots/page.png)
 
@@ -216,24 +226,24 @@ one look at today's readiness next to your chat.
 - **Last activity:** name and type ("Strength training"), when ("Yesterday, 13:05"), distance, time, pace or speed,
   average heart rate, training load.
 - **Ask Hermes for my readiness brief** sends a prompt to the chat that is on screen (or a new one), so the agent
-  answers with the tools. Also in the command palette as *Garmin: Ask Hermes for my readiness brief*.
+  answers with the tools. Also in the command palette as *Garmin Trainer: Ask Hermes for my readiness brief*.
 - No key yet, or an expired one: the panel shows the setup steps instead, with an **Add your API key** button that
   opens the plugin's settings page. A key that expires within 7 days is flagged in the footer.
 
 **To see it:** install the plugin from Desktop as in [Quick start](#in-hermes-desktop); Desktop turns on the
-panel with the plugin. It is also a full page under **Garmin** in the sidebar and in the command palette
-(*Garmin: Open readiness overview*). If the panel says the backend is not reachable, open **Capabilities >
-Plugins** and switch on **Agent** in the **Garmin** row: the panel's data comes from the plugin's own backend
+panel with the plugin. It is also a full page under **Garmin Trainer** in the sidebar and in the command palette
+(*Garmin Trainer: Open readiness overview*). If the panel says the backend is not reachable, open **Capabilities >
+Plugins** and switch on **Agent** in the **Garmin Trainer** row: the panel's data comes from the plugin's own backend
 routes, which Hermes serves only for enabled plugins. Closing the panel's tab turns the plugin's Desktop half
 off; switch **Desktop** back on in the same row. Installed from a terminal, the Desktop half starts off: select
 **Rescan** there if Garmin is not listed yet, then switch **Desktop** on.
 
-Developing from a checkout, link it instead of installing: `ln -s ~/src/hermes-garmin ~/.hermes/plugins/garmin-connect`.
+Developing from a checkout, link it instead of installing: `ln -s ~/src/garmin-trainer ~/.hermes/plugins/garmin-trainer`.
 Desktop then reloads the panel on every save of `desktop/plugin.js`.
 
 The panel is plain JavaScript (`desktop/plugin.js`, no build step) that imports only the Desktop plugin SDK and
 React, uses the Desktop theme colours so it follows light, dark and custom themes, and reads data only through
-`/api/plugins/garmin-connect/` (`dashboard/plugin_api.py`). Those routes are read-only, answer with a `state`
+`/api/plugins/garmin-trainer/` (`dashboard/plugin_api.py`). Those routes are read-only, answer with a `state`
 (`ok`, `not_configured`, `auth_error`, `rate_limited`, `error`) instead of HTTP errors, and never return the key
 or the access token:
 
@@ -247,7 +257,7 @@ or the access token:
 
 ## Settings
 
-In Desktop **Settings > Plugins > garmin-connect**, or under `plugins.entries.garmin-connect.settings` in
+In Desktop **Settings > Plugins > garmin-trainer**, or under `plugins.entries.garmin-trainer.settings` in
 `config.yaml`:
 
 | Setting | Default | |
@@ -269,7 +279,7 @@ check, no remote fonts or images.
 - `personal.connectapi.garmin.com`, or `personal.connectapi.garmin.cn` when `region` is `china`.
 
 The Desktop panel makes no network requests of its own: it talks only to your Hermes backend
-(`/api/plugins/garmin-connect/`). Its **Open the key page** and **Create a new one** buttons open
+(`/api/plugins/garmin-trainer/`). Its **Open the key page** and **Create a new one** buttons open
 `https://connect.garmin.com/app/settings/personalApiToken` in your browser; the plugin never fetches that page.
 
 **Background work.** Only the optional daily context line runs off the turn, on a short-lived thread (see
@@ -285,7 +295,7 @@ it expires. Neither is logged or written to disk, and error messages are scrubbe
 you the link to create a new one. Delete the key in Garmin Connect at any time to revoke all access.
 
 **What is stored.** Responses are cached in memory for 5 minutes to avoid repeated calls. Files downloaded with
-`garmin_activity_fit` are saved in `<HERMES_HOME>/plugin-data/garmin/activity-files/` (50 MB limit per file);
+`garmin_activity_fit` are saved in `<HERMES_HOME>/plugin-data/garmin-trainer/activity-files/` (50 MB limit per file);
 delete them whenever you like.
 
 **Limits.**
@@ -351,15 +361,38 @@ The tests run without network or a Hermes checkout, against fixtures shaped from
 `HERMES_AGENT_SRC` pointing at a Hermes checkout (and Hermes' interpreter), they also check the automation
 blueprint against Hermes' own validator.
 
-Layout: `hermes_garmin/client.py` (token exchange, retries, cache, chunking), `endpoints.py` (Garmin paths and
+Layout: `garmin_trainer/client.py` (token exchange, retries, cache, chunking), `endpoints.py` (Garmin paths and
 range limits), `summaries.py` (raw DTO to compact dict), `trends.py` (baseline math), `training.py` (heart-rate zones,
 intensity distribution and fitness age), `reports.py` (multi-call
 overview and trends), and the Hermes surfaces in `tools.py`, `context.py` and `commands.py`. `panel.py` builds the
 Desktop panel's payloads from the same reports; `dashboard/plugin_api.py` serves them and `desktop/plugin.js`
 draws them. Install `fastapi` in the test environment to also run the routes over HTTP.
 
+## Roadmap
+
+`garmin-trainer` grows a coaching layer on top of the read-only data plugin, one reviewed commit at a time:
+
+- persistent local storage (SQLite under the profile's `plugin-data/garmin-trainer/`) for metric history,
+  baselines, goals, generated plans and an adaptation log;
+- swappable coach presets (persona, training philosophy, HRV / Body Battery / sleep readiness rules);
+- coach tools (`coach_set_preset`, `coach_generate_plan`, `coach_check_in`) and `.ics` calendar export, since
+  Garmin's Personal API is read-only;
+- a Desktop coaching hub: preset switcher, weekly plan next to readiness, "Check Today's Workout".
+
+**Upstream first.** We plan to offer the coaching layer to [adrianlaborda/hermes-garmin](https://github.com/adrianlaborda/hermes-garmin)
+as a pull request before anything else. If it is not taken upstream, `garmin-trainer` may ship on its own as a
+clearly attributed fork (named `Derived from garmin-connect` in any catalog listing, per the Hermes catalog's
+one-listing-per-lineage rule). The `garmin_*` tool names may get a prefix before then to remove the clash
+described above.
+
 ## License
 
-[MIT](LICENSE). Endpoint behaviour was learned from Garmin's
+[MIT](LICENSE). Original work copyright (c) 2026 adrianlaborda
+([hermes-garmin](https://github.com/adrianlaborda/hermes-garmin)); his notice is preserved in [LICENSE](LICENSE).
+Endpoint behaviour was learned from Garmin's
 [connect-personal-api-python](https://github.com/garmin/connect-personal-api-python) (Apache-2.0); no code from it
 is included.
+
+---
+
+*Not affiliated with, endorsed by, or sponsored by Garmin Ltd. Garmin and Garmin Connect are trademarks of Garmin Ltd.*

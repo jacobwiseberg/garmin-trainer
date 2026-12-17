@@ -51,7 +51,7 @@ def status() -> str:
     lines.append(f"Time zone: {RUNTIME.zone_choice().describe()}")
     injecting = RUNTIME.flag("inject_daily_context", False)
     lines.append(f"Daily context in chats: {'on' if injecting else 'off'} "
-                 "(setting plugins.entries.garmin-connect.settings.inject_daily_context)")
+                 "(setting plugins.entries.garmin-trainer.settings.inject_daily_context)")
     return "\n".join(lines)
 
 

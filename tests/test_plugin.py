@@ -12,8 +12,8 @@ import pytest
 import yaml
 
 from conftest import API_KEY, ROOT, TODAY, fixture
-from hermes_garmin import commands
-from hermes_garmin.client import TOKEN_PATH
+from garmin_trainer import commands
+from garmin_trainer.client import TOKEN_PATH
 
 MANIFEST = yaml.safe_load((ROOT / "plugin.yaml").read_text())
 
@@ -145,7 +145,7 @@ def test_a_bound_scope_is_authoritative(ctx, monkeypatch):
 def test_slash_command_without_a_scope_reads_the_bound_homes_scope(runtime, monkeypatch):
     """Desktop's ``command.dispatch`` binds the session's home but no secret scope: on a
     multi-profile host ``get_secret`` raises, so ``/garmin`` said "no key" right after a save."""
-    from hermes_garmin import runtime as runtime_mod
+    from garmin_trainer import runtime as runtime_mod
 
     monkeypatch.setattr(runtime, "_key_provider", runtime_mod.read_api_key)
     fake = FakeSecretScope(monkeypatch)
@@ -161,7 +161,7 @@ def test_slash_command_without_a_scope_reads_the_bound_homes_scope(runtime, monk
 
 
 def test_single_profile_host_sees_a_key_saved_after_launch(monkeypatch):
-    from hermes_garmin import runtime
+    from garmin_trainer import runtime
 
     fake = FakeSecretScope(monkeypatch)
     fake.multiplex = False
@@ -173,7 +173,7 @@ def test_single_profile_host_sees_a_key_saved_after_launch(monkeypatch):
 
 
 def test_outside_hermes_there_is_no_key(monkeypatch):
-    from hermes_garmin import runtime
+    from garmin_trainer import runtime
 
     monkeypatch.setitem(sys.modules, "agent", None)
     assert runtime.read_api_key() is None
@@ -186,7 +186,7 @@ def test_key_check_is_not_cached_by_hermes(monkeypatch):
     monkeypatch.setitem(sys.modules, "tools", types.ModuleType("tools"))
     monkeypatch.setitem(sys.modules, "tools.registry", registry)
     recording = _load_and_register()
-    from hermes_garmin.runtime import key_configured
+    from garmin_trainer.runtime import key_configured
     assert marked and all(t["check_fn"] in marked for t in recording.tools.values())
     assert marked[0].__name__ == key_configured.__name__
 
@@ -201,7 +201,7 @@ def test_command_skill_blueprint(ctx):
     assert ctx.skills["garmin"].read_text().startswith("---\nname: garmin\n")
     blueprint = ctx.blueprints["morning-readiness"]
     assert "garmin_trends" in blueprint["prompt_template"]
-    assert blueprint["skills"] == ("garmin-connect:garmin",)
+    assert blueprint["skills"] == ("garmin-trainer:garmin",)
 
 
 def _hermes_source():
@@ -218,7 +218,7 @@ def test_blueprint_is_accepted_by_hermes(ctx, monkeypatch):
     from cron.blueprint_catalog import fill_blueprint
     from cron.blueprint_plugins import build_plugin_blueprint
 
-    blueprint = build_plugin_blueprint("garmin-connect", "morning-readiness", **ctx.blueprints["morning-readiness"])
+    blueprint = build_plugin_blueprint("garmin-trainer", "morning-readiness", **ctx.blueprints["morning-readiness"])
     filled = fill_blueprint(blueprint, {"time": "06:45", "recurrence": "weekdays"})
     assert filled["schedule"] == "45 6 * * 1-5"
     assert "general fitness" in filled["prompt"]
@@ -237,13 +237,13 @@ def test_status_without_key(runtime, monkeypatch):
     monkeypatch.setattr(runtime, "_key_provider", lambda: None)
     out = commands.handle("")
     assert "API key: not set" in out
-    assert out.index("Settings > Plugins > garmin-connect") < out.index("hermes config set")
+    assert out.index("Settings > Plugins > garmin-trainer") < out.index("hermes config set")
 
 
 def test_help(runtime):
     out = commands.handle("help")
     assert "/garmin today" in out
-    assert out.index("Settings > Plugins > garmin-connect") < out.index("hermes config set")
+    assert out.index("Settings > Plugins > garmin-trainer") < out.index("hermes config set")
     assert commands.handle("nonsense") == commands.HELP
 
 

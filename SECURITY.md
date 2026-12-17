@@ -7,7 +7,7 @@ Only the latest release gets security fixes.
 ## Reporting a vulnerability
 
 Please **do not open a public issue**. Report it privately through
-[GitHub's private vulnerability reporting](https://github.com/adrianlaborda/hermes-garmin/security/advisories/new).
+[GitHub's private vulnerability reporting](https://github.com/jacobwiseberg/garmin-trainer/security/advisories/new).
 
 Include what an attacker can do, the steps to reproduce and the plugin and Hermes Agent versions. You will get an
 answer within a week. Once a fix is released, the advisory is published and you are credited unless you prefer
@@ -25,8 +25,8 @@ Never include a real Garmin Personal API key, access token or health data in a r
   memory for 5 minutes, and passed to the model provider you chose only when a tool runs or, if you turn it on,
   in the one-line daily context. No telemetry, no other host.
 - **Activity files.** `garmin_activity_fit` saves original activity files under
-  `<HERMES_HOME>/plugin-data/garmin/activity-files/`, with a 50 MB limit per file.
-- **The Desktop panel's backend routes** (`/api/plugins/garmin-connect/`). Read-only, served by Hermes for enabled
+  `<HERMES_HOME>/plugin-data/garmin-trainer/activity-files/`, with a 50 MB limit per file.
+- **The Desktop panel's backend routes** (`/api/plugins/garmin-trainer/`). Read-only, served by Hermes for enabled
   plugins, and they never return the key or the token.
 
 ## Out of scope

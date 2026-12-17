@@ -1,7 +1,7 @@
-"""Read-only backend for the Hermes Desktop panel, mounted at ``/api/plugins/garmin-connect/``.
+"""Read-only backend for the Hermes Desktop panel, mounted at ``/api/plugins/garmin-trainer/``.
 
-Hermes imports this file on its own (only when ``garmin-connect`` is in ``plugins.enabled``), so the
-sibling ``hermes_garmin`` package is loaded by path under a private module name. Every route
+Hermes imports this file on its own (only when ``garmin-trainer`` is in ``plugins.enabled``), so the
+sibling ``garmin_trainer`` package is loaded by path under a private module name. Every route
 answers 200 with a ``state`` (``ok``, ``not_configured``, ``auth_error``, ``rate_limited``,
 ``error``) and never returns the API key or the access token.
 """
@@ -22,8 +22,8 @@ from fastapi import APIRouter
 # module name, and nothing in Hermes is replaced; sys.path is not touched. This is the same loader
 # the official plugins use for their dashboard API (hermes-official-plugins:
 # hermes-security/dashboard/plugin_api.py; memory-wiki does the same for one module).
-_PACKAGE_PATH = Path(__file__).resolve().parents[1] / "hermes_garmin"
-_PACKAGE_NAME = "_garmin_connect_panel_" + hashlib.sha256(str(_PACKAGE_PATH).encode()).hexdigest()[:12]
+_PACKAGE_PATH = Path(__file__).resolve().parents[1] / "garmin_trainer"
+_PACKAGE_NAME = "_garmin_trainer_panel_" + hashlib.sha256(str(_PACKAGE_PATH).encode()).hexdigest()[:12]
 
 
 def _load_package():
@@ -31,7 +31,7 @@ def _load_package():
         spec = importlib.util.spec_from_file_location(
             _PACKAGE_NAME, _PACKAGE_PATH / "__init__.py", submodule_search_locations=[str(_PACKAGE_PATH)])
         if spec is None or spec.loader is None:
-            raise ImportError("hermes_garmin package not found next to the dashboard folder")
+            raise ImportError("garmin_trainer package not found next to the dashboard folder")
         package = importlib.util.module_from_spec(spec)
         sys.modules[_PACKAGE_NAME] = package
         try:

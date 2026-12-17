@@ -7,9 +7,9 @@ import httpx
 import pytest
 import yaml
 
-from hermes_garmin import commands, runtime as runtime_mod
-from hermes_garmin.dates import known_zone
-from hermes_garmin.runtime import Runtime, profile_zone_name
+from garmin_trainer import commands, runtime as runtime_mod
+from garmin_trainer.dates import known_zone
+from garmin_trainer.runtime import Runtime, profile_zone_name
 
 SETTINGS = "/userprofile-service/userprofile/settings"
 MANIFEST = yaml.safe_load((Path(__file__).resolve().parents[1] / "plugin.yaml").read_text())

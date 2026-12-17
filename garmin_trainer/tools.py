@@ -212,7 +212,7 @@ def activity(args: dict) -> dict:
 
 def _download_dir() -> Path:
     from plugins.plugin_storage import plugin_data_dir
-    target = plugin_data_dir("garmin-connect") / "activity-files"
+    target = plugin_data_dir("garmin-trainer") / "activity-files"
     target.mkdir(parents=True, exist_ok=True)
     return target
 

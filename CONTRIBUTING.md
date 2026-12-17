@@ -31,7 +31,7 @@ own environment.
 Maintainers release by:
 1. Moving the `Unreleased` entries under a new version heading.
 2. Bumping the version in `plugin.yaml`, `pyproject.toml`, `dashboard/manifest.json` and `__version__` in
-   `hermes_garmin/__init__.py`.
+   `garmin_trainer/__init__.py`.
 3. Pushing a tag `vX.Y.Z`, then opening a SHA-bump PR for the catalog entry.
 
 By contributing you agree that your work is licensed under the [MIT License](LICENSE).

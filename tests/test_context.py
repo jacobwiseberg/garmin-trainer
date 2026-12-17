@@ -6,8 +6,8 @@ import httpx
 import pytest
 
 from conftest import TODAY, fixture
-from hermes_garmin.client import TOKEN_PATH
-from hermes_garmin.context import DailyContext
+from garmin_trainer.client import TOKEN_PATH
+from garmin_trainer.context import DailyContext
 
 DAY = TODAY.isoformat()
 

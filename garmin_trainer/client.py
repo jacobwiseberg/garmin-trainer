@@ -30,7 +30,7 @@ TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token"
 KEY_PAGE = "https://connect.garmin.com/app/settings/personalApiToken"
 KEY_ENV = "GARMIN_PERSONAL_API_KEY"
 # Where a user stores the key without a terminal: the plugin's settings form in Hermes Desktop.
-KEY_SETTINGS = "Hermes Desktop: Settings > Plugins > garmin-connect > Garmin Personal API key"
+KEY_SETTINGS = "Hermes Desktop: Settings > Plugins > garmin-trainer > Garmin Personal API key"
 KEY_CLI = f"hermes config set {KEY_ENV} <key>"
 
 # Re-exchange this long before the token's ``exp`` so a request never races the expiry.
@@ -116,7 +116,7 @@ class GarminClient:
         self.base_url = base_url.rstrip("/")
         self._key_provider = key_provider
         self._http = httpx.Client(base_url=self.base_url, timeout=timeout, transport=transport,
-                                  headers={"User-Agent": "hermes-garmin"})
+                                  headers={"User-Agent": "garmin-trainer"})
         self._retries = retries
         self._cache_ttl = cache_ttl
         self._cache_size = cache_size

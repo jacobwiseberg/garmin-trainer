@@ -4,8 +4,8 @@ import httpx
 import pytest
 
 from conftest import API_KEY, Seq, make_jwt
-from hermes_garmin import endpoints
-from hermes_garmin.client import (
+from garmin_trainer import endpoints
+from garmin_trainer.client import (
     KEY_PAGE, REFRESH_MARGIN_S, TOKEN_PATH, ApiError, AuthError, NotConfiguredError, NotFoundError,
     RateLimitedError, jwt_expiry)
 
@@ -61,7 +61,7 @@ def test_rejected_key_gives_actionable_message_without_secret(fake, make_client,
     message = str(err.value)
     assert KEY_PAGE in message and "GARMIN_PERSONAL_API_KEY" in message
     # Desktop's settings field first, the terminal command as the alternative.
-    assert message.index("Settings > Plugins > garmin-connect") < message.index("hermes config set")
+    assert message.index("Settings > Plugins > garmin-trainer") < message.index("hermes config set")
     assert API_KEY not in message
     assert len(fake.calls(TOKEN_PATH)) == 1  # never retried
 
@@ -70,7 +70,7 @@ def test_missing_key(make_client):
     with pytest.raises(NotConfiguredError) as err:
         make_client(key=lambda: "  ").get(SLEEP)
     message = str(err.value)
-    assert message.index("Settings > Plugins > garmin-connect") < message.index("hermes config set")
+    assert message.index("Settings > Plugins > garmin-trainer") < message.index("hermes config set")
 
 
 def test_revoked_token_is_re_exchanged_once(fake, make_client):

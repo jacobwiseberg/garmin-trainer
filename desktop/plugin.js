@@ -1,8 +1,8 @@
-// Garmin Connect (unofficial) for Hermes Desktop: a read-only readiness panel.
+// Garmin Trainer (unofficial) for Hermes Desktop: a read-only readiness panel.
 //
 // Plain ESM, loaded uncompiled by the Desktop plugin loader: no JSX, no build step, and only the
 // three specifiers the loader resolves. Data comes from this package's own backend
-// (dashboard/plugin_api.py, mounted at /api/plugins/garmin-connect/) through ctx.rest; the panel
+// (dashboard/plugin_api.py, mounted at /api/plugins/garmin-trainer/) through ctx.rest; the panel
 // never sees the Garmin key or token. Colours are the Desktop theme variables only.
 import {
   PALETTE_AREA,
@@ -17,14 +17,14 @@ import {
 import { useCallback, useRef, useState } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
-const ID = 'garmin-connect'
+const ID = 'garmin-trainer'
 const ROUTE = '/garmin'
 const DAYS = 28
 const KEY_PAGE = 'https://connect.garmin.com/app/settings/personalApiToken'
 const KEY_ENV = 'GARMIN_PERSONAL_API_KEY'
 // The manifest's config_schema `api_key` (type: secret) renders as a masked field on this plugin's own page
 // in Settings › Plugins; Desktop saves it to the profile's .env. The page is addressed by the agent key.
-const SETTINGS_PATH_TEXT = 'Settings › Plugins › garmin-connect'
+const SETTINGS_PATH_TEXT = 'Settings › Plugins › garmin-trainer'
 const KEY_FIELD = 'Garmin Personal API key'
 export const BRIEF_PROMPT =
   'Give me my readiness brief from my Garmin data: call garmin_today and garmin_trends (28 days), ' +
@@ -486,14 +486,14 @@ function Header({ date, updatedAt, syncedAt, fetching, onRefresh }) {
   const updated = syncedAt ? `watch synced ${whenText(syncedAt).replace(/^Today, /, '').replace(/^Yesterday/, 'yesterday')}` : updatedAt ? `updated ${clockText(updatedAt)}` : ''
   const sub = date
     ? `${longDate(date)}${updated ? ` · ${updated}` : ''}`
-    : 'Garmin Connect (unofficial)'
+    : 'Garmin Trainer (unofficial)'
   return jsxs('header', {
     className: 'gc-header',
     children: [
       jsx('span', { className: 'gc-mark', children: jsx(Icon, { name: 'watch' }) }),
       jsxs('div', {
         className: 'gc-title',
-        children: [jsx('h1', { children: 'Garmin' }), jsx('p', { children: sub })]
+        children: [jsx('h1', { children: 'Garmin Trainer' }), jsx('p', { children: sub })]
       }),
       onRefresh &&
         jsx('button', {
@@ -759,7 +759,7 @@ export function GarminPanel() {
   return jsxs('div', {
     className: 'gc-root',
     role: 'region',
-    'aria-label': 'Garmin readiness',
+    'aria-label': 'Garmin Trainer readiness',
     'aria-busy': isFetching ? 'true' : 'false',
     children: [
       jsx('style', { children: CSS }),
@@ -901,25 +901,25 @@ const CSS = `
 
 export default {
   id: ID,
-  name: 'Garmin',
+  name: 'Garmin Trainer',
   register(ctx) {
     pluginCtx = ctx
     ctx.registerMany([
       {
         id: 'pane',
         area: PANES_AREA,
-        title: 'Garmin',
+        title: 'Garmin Trainer',
         data: { placement: 'right', width: '380px' },
         render: () => jsx(GarminPanel, {})
       },
       { id: 'page', area: ROUTES_AREA, data: { path: ROUTE }, render: () => jsx(GarminPanel, {}) },
-      { id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: ROUTE, label: 'Garmin', codicon: 'pulse' } },
+      { id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: ROUTE, label: 'Garmin Trainer', codicon: 'pulse' } },
       {
         id: 'open',
         area: PALETTE_AREA,
         data: {
-          id: 'garmin-connect.open',
-          label: 'Garmin: Open readiness overview',
+          id: 'garmin-trainer.open',
+          label: 'Garmin Trainer: Open readiness overview',
           keywords: ['garmin', 'sleep', 'hrv', 'body battery', 'readiness', 'health'],
           run: () => host.navigate(ROUTE)
         }
@@ -928,8 +928,8 @@ export default {
         id: 'brief',
         area: PALETTE_AREA,
         data: {
-          id: 'garmin-connect.brief',
-          label: 'Garmin: Ask Hermes for my readiness brief',
+          id: 'garmin-trainer.brief',
+          label: 'Garmin Trainer: Ask Hermes for my readiness brief',
           keywords: ['garmin', 'readiness', 'brief', 'recovery', 'training'],
           run: () => void askHermes()
         }

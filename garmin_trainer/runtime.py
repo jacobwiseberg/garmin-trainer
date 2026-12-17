@@ -96,11 +96,11 @@ def _hermes_timezone() -> str:
         return ""
 
 
-PLUGIN_ID = "garmin-connect"
+PLUGIN_ID = "garmin-trainer"
 
 
 def hermes_plugin_setting(key: str, default: Any = None) -> Any:
-    """``plugins.entries.garmin-connect.settings.<key>`` from the active profile's config.
+    """``plugins.entries.garmin-trainer.settings.<key>`` from the active profile's config.
 
     The values ``ctx.get_config`` returns, for code that runs without a plugin context (the
     Desktop panel's backend routes are imported by the web server, not through ``register``)."""

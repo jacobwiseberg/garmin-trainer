@@ -1,7 +1,7 @@
 import json
 
 from conftest import TZ, fixture
-from hermes_garmin import summaries as s
+from garmin_trainer import summaries as s
 
 
 def test_formatting():

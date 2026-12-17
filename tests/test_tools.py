@@ -5,8 +5,8 @@ import httpx
 import pytest
 
 from conftest import API_KEY, TODAY, fixture
-from hermes_garmin import tools
-from hermes_garmin.client import TOKEN_PATH
+from garmin_trainer import tools
+from garmin_trainer.client import TOKEN_PATH
 
 ACTIVITIES = "/activitylist-service/activities/search/activities"
 SLEEP = "/sleep-service/sleep/dailySleepSummariesByDate"
@@ -189,7 +189,7 @@ def test_today_uses_the_newest_sync_when_the_daily_summary_lags(routes):
     assert result["synced_local"] == "2026-11-06T15:45"
     assert "freshness_note" not in result and "sync_age_hours" not in result
     assert result["day_totals_as_of"] == "2026-11-06T10:12" and "still processing" in result["day_totals_note"]
-    from hermes_garmin import reports
+    from garmin_trainer import reports
     assert "still processing the 15:45 sync" in reports.human_text(result)
 
 
@@ -198,7 +198,7 @@ def test_today_ignores_a_quarter_hour_rounding_and_finished_days(routes):
     result = call("garmin_today")
     assert result["synced_local"] == "2026-11-06T10:12" and "day_totals_note" not in result
     assert "5 h ago" in result["freshness_note"]
-    from hermes_garmin.reports import latest_sync
+    from garmin_trainer.reports import latest_sync
     assert latest_sync(TODAY - timedelta(days=1), "2026-11-05T21:00", "2026-11-06T00:00:00.0") == "2026-11-05T21:00"
 
 

@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from hermes_garmin.trends import analyze, analyze_metric
+from garmin_trainer.trends import analyze, analyze_metric
 
 AS_OF = date(2026, 11, 6)
 NOISE = [1, -1, 2, -2, 0, 1, -1, 2, -2, 0, 1, -1, 2, -2, 0, 1, -1, 2, -2, 0, 1, -1, 2, -2, 0, 1, -1]

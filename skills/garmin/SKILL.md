@@ -102,7 +102,7 @@ or "good day for the planned intervals"). Base the suggestion on the flags, not 
 
 - **Key missing or rejected:** the user needs a new Personal API key from Garmin Connect Web
   (Settings, Personal API Key; it is shown once and expires). In Hermes Desktop they paste it in
-  Settings > Plugins > garmin-connect > Garmin Personal API key and select Save settings (the Garmin
+  Settings > Plugins > garmin-trainer > Garmin Personal API key and select Save settings (the Garmin
   panel's "Add your API key" button opens that page); from a terminal,
   `hermes config set GARMIN_PERSONAL_API_KEY <key>`. Never ask the user to paste the key into the
   chat: chat messages go to the model provider.

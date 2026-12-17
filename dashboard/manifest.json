@@ -1,6 +1,6 @@
 {
-  "name": "garmin-connect",
-  "label": "Garmin",
+  "name": "garmin-trainer",
+  "label": "Garmin Trainer",
   "description": "Read-only Garmin readiness overview for the Hermes Desktop panel.",
   "icon": "Activity",
   "version": "0.1.0",
