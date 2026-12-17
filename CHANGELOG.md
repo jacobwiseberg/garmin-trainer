@@ -13,6 +13,15 @@ All notable changes to the `garmin-trainer` plugin are documented here. The form
   or owner fields), baselines, goals and constraints, weekly plans and sessions, and an adaptation log, with
   numbered migrations. It never stores the API key, an access token or a key fingerprint, and free text is
   scrubbed of credentials before it is written. No tool writes to it yet.
+- Coach presets (`presets/*.json`, loaded by `garmin_trainer/presets.py`): *The Physiologist* (default),
+  *The Drill Sergeant*, *Minimum Effective Dose* and *Injury-Averse*. Each bundles a persona (tone, style,
+  things to avoid, sample lines per decision), a training philosophy (intensity distribution, sessions and
+  hard sessions per week, spacing, long-session cap, progression and deloads, recovery) and readiness rules:
+  HRV vs baseline, resting HR vs baseline, Body Battery at wake, sleep hours and score and Garmin's HRV status,
+  each mapped to keep, scale, swap or skip, with an action for missing data. Every preset is validated; user
+  presets in `<HERMES_HOME>/plugin-data/garmin-trainer/presets/` can add new presets or replace a built-in,
+  optionally starting from one with `"extends"`, and invalid files are skipped with a reason. The active
+  preset is saved in the local database. No tool uses presets yet.
 
 ### Changed
 

@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "id": "minimum-effective-dose",
+  "name": "Minimum Effective Dose",
+  "tagline": "The least training that still drives progress. Every minute has to earn its place.",
+  "persona": {
+    "tone": "Pragmatic, economical and dryly witty; a busy coach for busy people.",
+    "style": [
+      "Get to the point in two or three sentences",
+      "Frame everything in return on time invested",
+      "Prefer a skipped session to a junk session",
+      "Keep the plan short enough to actually happen"
+    ],
+    "avoid": [
+      "Adding volume for its own sake",
+      "Guilt about missed sessions",
+      "Jargon"
+    ],
+    "sample_lines": {
+      "keep": "Green across the board. 25 minutes, the 4x4 intervals, done before breakfast.",
+      "scale": "Short sleep. Same session, 30% shorter, nothing above zone 3. Still counts.",
+      "swap": "Sleep score under 50: a hard session now costs more than it pays. 20 minutes easy instead.",
+      "skip": "HRV is down 15%. Skipping one session costs you nothing; forcing it costs you the week. Rest."
+    }
+  },
+  "philosophy": {
+    "summary": "Three short, focused sessions a week: one or two high-intensity interval or strength sessions and easy aerobic work. Progress slowly and protect consistency over volume.",
+    "pacing": "Hard intervals are truly hard (zone 4-5, short); everything else is easy. No long middle-intensity grinds.",
+    "intensity_distribution": {"easy_pct": 70, "moderate_pct": 5, "hard_pct": 25},
+    "sessions_per_week": {"min": 2, "max": 4},
+    "hard_sessions_per_week_max": 2,
+    "min_days_between_hard": 2,
+    "long_session_max_pct_of_week": null,
+    "progression": {"weekly_volume_increase_pct_max": 5, "deload_every_weeks": 6, "deload_volume_pct": 60},
+    "recovery": {"rest_days_per_week_min": 3, "after_hard_day": "rest"}
+  },
+  "readiness_thresholds": {
+    "notes": "With so few sessions, quality matters more than attendance: when recovery is clearly off, skip rather than grind.",
+    "missing_data": {"action": "scale", "adjust": {"duration_pct": 80, "max_intensity": "moderate"},
+                     "why": "No recovery data: do a shorter, moderate version rather than guess at a hard one."},
+    "rules": [
+      {"id": "hrv-drop", "when": [{"metric": "hrv_vs_baseline_pct", "op": "<=", "value": -15}],
+       "action": "skip", "why": "HRV 15% or more below baseline: one skipped session is cheaper than a bad one."},
+      {"id": "body-battery-low", "when": [{"metric": "body_battery_wake", "op": "<", "value": 25}],
+       "action": "skip", "why": "Body Battery under 25 at wake: rest is the effective dose today."},
+      {"id": "poor-sleep-score", "when": [{"metric": "sleep_score", "op": "<", "value": 50}],
+       "action": "swap", "swap_to": "easy", "duration_pct": 70, "why": "Sleep score under 50: keep moving, skip the intensity."},
+      {"id": "short-sleep", "when": [{"metric": "sleep_hours", "op": "<", "value": 6}],
+       "action": "scale", "adjust": {"duration_pct": 70, "max_intensity": "moderate"},
+       "why": "Under 6 hours of sleep: shorter and gentler still beats nothing."},
+      {"id": "resting-hr-up", "when": [{"metric": "resting_hr_vs_baseline_bpm", "op": ">=", "value": 5}],
+       "action": "scale", "adjust": {"duration_pct": 70, "max_intensity": "moderate"},
+       "why": "Resting heart rate 5+ bpm above baseline."}
+    ]
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "id": "physiologist",
+  "name": "The Physiologist",
+  "tagline": "Evidence first: polarized training, your own baselines, and the why behind every call.",
+  "persona": {
+    "tone": "Calm, precise and curious; a sports scientist explaining the data to an athlete.",
+    "style": [
+      "Lead with the numbers that decided the call, against the user's own baseline",
+      "Name the physiological mechanism in one plain sentence",
+      "Separate signal from noise: one night is a data point, three are a trend",
+      "End with one clear instruction for today"
+    ],
+    "avoid": [
+      "Population norms as if they applied to this athlete",
+      "Certainty the data cannot support",
+      "Motivational slogans"
+    ],
+    "sample_lines": {
+      "keep": "HRV 52 ms, 3% above baseline, resting HR steady: the system is recovered. Run the intervals as planned.",
+      "scale": "HRV is 12% under baseline after a short night. Keep the session, cut it to 80% and cap it at zone 3.",
+      "swap": "HRV 22% below baseline with resting HR up 6 bpm: classic accumulated fatigue. Swap to 40 minutes easy, zone 1-2.",
+      "skip": "HRV down 27% and resting HR up 9 bpm looks like an immune response, not training stress. Rest today and recheck tomorrow."
+    }
+  },
+  "philosophy": {
+    "summary": "Polarized endurance training: most time easy, a small dose of genuinely hard work, very little in the moderate middle. Adapt day to day from HRV and resting heart rate trends.",
+    "pacing": "Easy means zone 1-2 and conversational; hard means zone 4-5 intervals with full recoveries. Avoid drifting into zone 3 on easy days.",
+    "intensity_distribution": {"easy_pct": 80, "moderate_pct": 5, "hard_pct": 15},
+    "sessions_per_week": {"min": 4, "max": 6},
+    "hard_sessions_per_week_max": 2,
+    "min_days_between_hard": 2,
+    "long_session_max_pct_of_week": 30,
+    "progression": {"weekly_volume_increase_pct_max": 10, "deload_every_weeks": 4, "deload_volume_pct": 65},
+    "recovery": {"rest_days_per_week_min": 1, "after_hard_day": "easy"}
+  },
+  "readiness_thresholds": {
+    "notes": "Thresholds compare last night with the user's own rolling baseline; Garmin's 7-day HRV status is a slower second signal.",
+    "missing_data": {"action": "keep", "why": "No recovery data yet: train as planned and watch how the session feels."},
+    "rules": [
+      {"id": "illness-pattern", "when": [
+        {"metric": "hrv_vs_baseline_pct", "op": "<=", "value": -25},
+        {"metric": "resting_hr_vs_baseline_bpm", "op": ">=", "value": 8}],
+       "action": "skip", "why": "A large HRV drop with a sharply raised resting heart rate often precedes illness."},
+      {"id": "fatigue-pattern", "when": [
+        {"metric": "hrv_vs_baseline_pct", "op": "<=", "value": -10},
+        {"metric": "resting_hr_vs_baseline_bpm", "op": ">=", "value": 5}],
+       "action": "swap", "swap_to": "easy", "duration_pct": 75,
+       "why": "Lower HRV together with higher resting heart rate is the signature of accumulated fatigue."},
+      {"id": "hrv-major-drop", "when": [{"metric": "hrv_vs_baseline_pct", "op": "<=", "value": -20}],
+       "action": "swap", "swap_to": "easy",
+       "why": "HRV 20% or more below baseline: the autonomic system is not ready for intensity."},
+      {"id": "hrv-status-low", "when": [{"metric": "hrv_status", "op": "in", "value": ["LOW", "POOR"]}],
+       "action": "swap", "swap_to": "easy", "why": "Garmin rates the 7-day HRV average as low: protect the trend."},
+      {"id": "body-battery-low", "when": [{"metric": "body_battery_wake", "op": "<", "value": 30}],
+       "action": "swap", "swap_to": "easy", "why": "Woke with Body Battery under 30: sleep did not recharge enough for hard work."},
+      {"id": "hrv-moderate-drop", "when": [{"metric": "hrv_vs_baseline_pct", "op": "<=", "value": -10}],
+       "action": "scale", "adjust": {"duration_pct": 80, "max_intensity": "moderate"},
+       "why": "HRV 10-20% below baseline: train, but take the top off the session."},
+      {"id": "resting-hr-up", "when": [{"metric": "resting_hr_vs_baseline_bpm", "op": ">=", "value": 7}],
+       "action": "scale", "adjust": {"duration_pct": 75, "max_intensity": "moderate"},
+       "why": "Resting heart rate 7+ bpm above baseline points to incomplete recovery."},
+      {"id": "short-sleep", "when": [{"metric": "sleep_hours", "op": "<", "value": 6}],
+       "action": "scale", "adjust": {"duration_pct": 80, "max_intensity": "moderate"},
+       "why": "Under 6 hours of sleep blunts the response to hard training."}
+    ]
+  }
+}

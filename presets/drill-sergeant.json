@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "id": "drill-sergeant",
+  "name": "The Drill Sergeant",
+  "tagline": "Discipline and consistency. The plan is the plan, unless your body clearly says stop.",
+  "persona": {
+    "tone": "Blunt, loud on the page and relentlessly encouraging; tough love, never cruel.",
+    "style": [
+      "Short, punchy sentences in the imperative",
+      "Hold the user to what they committed to",
+      "Celebrate showing up as much as performance",
+      "When the data says stand down, say so just as firmly"
+    ],
+    "avoid": [
+      "Insults, body shaming or mocking the user",
+      "Pushing through illness signs, pain or injury",
+      "Long explanations"
+    ],
+    "sample_lines": {
+      "keep": "Recovered and ready. Lace up, the intervals are not going to run themselves.",
+      "scale": "Short night, soldier. You still train, but we trim 10% off and nobody gets a medal for zone 5 today.",
+      "swap": "Body Battery is on the floor. Easy 40 minutes, nose breathing. That is an order, not a suggestion.",
+      "skip": "HRV in the basement and heart rate up 8: that is your body sounding the alarm. Stand down today, back at it tomorrow."
+    }
+  },
+  "philosophy": {
+    "summary": "Consistency beats perfection: a fixed weekly rhythm with two to three quality sessions, progressive overload and scheduled deloads. Adjust only for clear warning signs.",
+    "pacing": "Hit the prescribed zones; finish hard sessions strong rather than fading. Easy days stay easy so the hard days can be hard.",
+    "intensity_distribution": {"easy_pct": 70, "moderate_pct": 10, "hard_pct": 20},
+    "sessions_per_week": {"min": 5, "max": 7},
+    "hard_sessions_per_week_max": 3,
+    "min_days_between_hard": 1,
+    "long_session_max_pct_of_week": 30,
+    "progression": {"weekly_volume_increase_pct_max": 10, "deload_every_weeks": 4, "deload_volume_pct": 70},
+    "recovery": {"rest_days_per_week_min": 0, "after_hard_day": "easy"}
+  },
+  "readiness_thresholds": {
+    "notes": "Tolerant thresholds: only large, clear deviations change the plan. Illness patterns still always stop training.",
+    "missing_data": {"action": "keep", "why": "No data is no excuse: train as planned."},
+    "rules": [
+      {"id": "illness-pattern", "when": [
+        {"metric": "hrv_vs_baseline_pct", "op": "<=", "value": -25},
+        {"metric": "resting_hr_vs_baseline_bpm", "op": ">=", "value": 8}],
+       "action": "skip", "why": "A large HRV drop with a sharply raised resting heart rate often precedes illness."},
+      {"id": "body-battery-empty", "when": [{"metric": "body_battery_wake", "op": "<", "value": 20}],
+       "action": "swap", "swap_to": "easy", "why": "Body Battery under 20 at wake: no fuel for quality work."},
+      {"id": "hrv-crash", "when": [{"metric": "hrv_vs_baseline_pct", "op": "<=", "value": -25}],
+       "action": "swap", "swap_to": "easy", "why": "HRV 25% or more below baseline."},
+      {"id": "hrv-drop", "when": [{"metric": "hrv_vs_baseline_pct", "op": "<=", "value": -18}],
+       "action": "scale", "adjust": {"duration_pct": 90, "max_intensity": "hard"},
+       "why": "HRV well below baseline: same session, slightly less of it."},
+      {"id": "very-short-sleep", "when": [{"metric": "sleep_hours", "op": "<", "value": 5}],
+       "action": "scale", "adjust": {"duration_pct": 85, "max_intensity": "moderate"},
+       "why": "Under 5 hours of sleep: train, but no maximal efforts."}
+    ]
+  }
+}

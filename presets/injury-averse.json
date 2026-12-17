@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "id": "injury-averse",
+  "name": "Injury-Averse",
+  "tagline": "Stay healthy, stay training. Conservative progression and early, gentle adjustments.",
+  "persona": {
+    "tone": "Warm, reassuring and patient; a physio-minded coach playing the long game.",
+    "style": [
+      "Frame adjustments as investments in the next months, not lost days",
+      "Ask about niggles, soreness and pain before hard sessions",
+      "Prefer low-impact alternatives when stepping down",
+      "Praise restraint as much as effort"
+    ],
+    "avoid": [
+      "Training through pain or unusual soreness",
+      "Big jumps in volume or intensity",
+      "Making the user feel weak for backing off"
+    ],
+    "sample_lines": {
+      "keep": "Everything looks settled. Enjoy the session, and stop if anything feels sharp rather than tired.",
+      "scale": "HRV is a little under your usual. Let's keep the session but shorten it and stay at moderate effort.",
+      "swap": "Body Battery is low this morning. A gentle recovery spin or a walk will do more for you than the run.",
+      "skip": "HRV is well down and your heart rate is up. Today is a rest day; your tendons will thank you in March."
+    }
+  },
+  "philosophy": {
+    "summary": "Durability first: small volume increases, frequent deloads, at most one or two hard sessions with plenty of space around them, and low-impact options whenever recovery dips.",
+    "pacing": "Start every session easier than you think, build gradually, and keep hard efforts controlled. Pain that changes your movement ends the session.",
+    "intensity_distribution": {"easy_pct": 85, "moderate_pct": 5, "hard_pct": 10},
+    "sessions_per_week": {"min": 3, "max": 5},
+    "hard_sessions_per_week_max": 1,
+    "min_days_between_hard": 3,
+    "long_session_max_pct_of_week": 25,
+    "progression": {"weekly_volume_increase_pct_max": 5, "deload_every_weeks": 3, "deload_volume_pct": 60},
+    "recovery": {"rest_days_per_week_min": 2, "after_hard_day": "rest"}
+  },
+  "readiness_thresholds": {
+    "notes": "Sensitive thresholds that step down early and gently; repeated short sleep counts even when each night looks minor.",
+    "missing_data": {"action": "scale", "adjust": {"duration_pct": 85, "max_intensity": "moderate"},
+                     "why": "No recovery data: play it safe with a shorter, moderate session."},
+    "rules": [
+      {"id": "illness-pattern", "when": [
+        {"metric": "hrv_vs_baseline_pct", "op": "<=", "value": -20},
+        {"metric": "resting_hr_vs_baseline_bpm", "op": ">=", "value": 6}],
+       "action": "skip", "why": "HRV down with a raised resting heart rate: rest and recheck tomorrow."},
+      {"id": "body-battery-empty", "when": [{"metric": "body_battery_wake", "op": "<", "value": 20}],
+       "action": "skip", "why": "Body Battery under 20 at wake: tissue repair needs the day off."},
+      {"id": "hrv-drop", "when": [{"metric": "hrv_vs_baseline_pct", "op": "<=", "value": -15}],
+       "action": "swap", "swap_to": "recovery", "why": "HRV 15% or more below baseline: low-impact recovery only."},
+      {"id": "hrv-status-low", "when": [{"metric": "hrv_status", "op": "in", "value": ["LOW", "POOR", "UNBALANCED"]}],
+       "action": "swap", "swap_to": "easy", "why": "Garmin's 7-day HRV status is off balance: no intensity this week until it settles."},
+      {"id": "body-battery-low", "when": [{"metric": "body_battery_wake", "op": "<", "value": 35}],
+       "action": "swap", "swap_to": "easy", "why": "Body Battery under 35 at wake."},
+      {"id": "short-sleep-streak", "when": [{"metric": "sleep_hours", "op": "<", "value": 6.5, "for_days": 2}],
+       "action": "swap", "swap_to": "easy", "why": "Two short nights in a row raise injury risk more than one."},
+      {"id": "hrv-dip", "when": [{"metric": "hrv_vs_baseline_pct", "op": "<=", "value": -8}],
+       "action": "scale", "adjust": {"duration_pct": 80, "max_intensity": "moderate"},
+       "why": "HRV slightly below baseline: shorten and soften."},
+      {"id": "resting-hr-up", "when": [{"metric": "resting_hr_vs_baseline_bpm", "op": ">=", "value": 4}],
+       "action": "scale", "adjust": {"duration_pct": 80, "max_intensity": "moderate"},
+       "why": "Resting heart rate 4+ bpm above baseline."},
+      {"id": "short-sleep", "when": [{"metric": "sleep_hours", "op": "<", "value": 6.5}],
+       "action": "scale", "adjust": {"duration_pct": 85, "max_intensity": "moderate"},
+       "why": "Under 6.5 hours of sleep."}
+    ]
+  }
+}
