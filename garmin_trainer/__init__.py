@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 TOOLSET = "garmin"
 SKILL_DIR = Path(__file__).resolve().parent.parent / "skills" / "garmin"

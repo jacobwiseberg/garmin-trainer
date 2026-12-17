@@ -6,6 +6,11 @@ All notable changes to the `garmin-trainer` plugin are documented here. The form
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-17
+
+Mobile support: the Desktop panel, the onboarding wizard and chat replies on phones (Hermes Mobile, the Webapp
+in a phone browser).
+
 ### Changed
 
 - The Desktop panel is first-class on phones (Hermes Mobile, the Webapp in a phone browser; 360-430px):
@@ -200,6 +205,7 @@ First release.
   runs the tests on Python 3.11 and 3.13 and validates the plugin against the latest stable Hermes release.
 
 [0.1.0]: https://github.com/adrianlaborda/hermes-garmin/releases/tag/v0.1.0
-[Unreleased]: https://github.com/jacobwiseberg/garmin-trainer/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/jacobwiseberg/garmin-trainer/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/jacobwiseberg/garmin-trainer/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/jacobwiseberg/garmin-trainer/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/jacobwiseberg/garmin-trainer/releases/tag/v0.2.0

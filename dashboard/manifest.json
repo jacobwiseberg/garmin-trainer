@@ -3,7 +3,7 @@
   "label": "Garmin Trainer",
   "description": "Garmin readiness and coaching hub for the Hermes Desktop panel.",
   "icon": "Activity",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "tab": {"hidden": true},
   "api": "plugin_api.py"
 }

@@ -495,7 +495,8 @@ over HTTP; with Node installed, `tests/test_desktop_js.py` also renders the pane
 
 Shipped in 0.2.0: local history and baselines, coach presets, plans, check-ins with an adaptation log, `.ics`
 export and the Desktop coaching hub. Shipped in 0.3.0: the guided onboarding walkthrough (Desktop card,
-`/garmin setup`, `coach_onboarding_status`) and key setup through Hermes' secret store. Next:
+`/garmin setup`, `coach_onboarding_status`) and key setup through Hermes' secret store. Shipped in 0.3.1:
+mobile support for the panel, the wizard and chat replies. Next:
 
 - mark sessions completed automatically by matching them to synced activities;
 - feed the adaptation log back into planning (repeated swaps shrink the next week);
