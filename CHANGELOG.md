@@ -37,6 +37,12 @@ All notable changes to the `garmin-trainer` plugin are documented here. The form
   `recheck` re-judges from the original prescription. `coach_export_calendar` writes an RFC 5545 `.ics` with one
   stable `UID` per session, so re-imports update events and skipped sessions are cancelled. Every coach result
   carries the preset's voice for the model.
+- Desktop coaching hub: a preset dropdown, this week's plan next to the readiness cards (today highlighted,
+  adapted sessions badged with their reason), **Check today's workout** with the verdict, the numbers behind it
+  and the adjusted session, and **Export calendar (.ics)**, which reveals the file or copies its path. New
+  backend routes `GET /coach`, `POST /coach/preset`, `POST /coach/check-in` and `POST /coach/calendar` touch only
+  the local database and the calendar file, and return no credential. The panel's JavaScript is now tested in
+  Node against stub SDK and React modules, plus a scan proving it handles no key or token.
 - `week_starts_on` setting (`monday`, `sunday` or `saturday`) for plans and calendar exports.
 - The skill explains the coaching workflow and keeps its safety rules above any persona.
 

@@ -286,6 +286,11 @@ one look at today's readiness next to your chat.
   the change since the previous estimate. Hidden when Garmin has none for the account.
 - **Last activity:** name and type ("Strength training"), when ("Yesterday, 13:05"), distance, time, pace or speed,
   average heart rate, training load.
+- **Coach:** the active preset in a dropdown (switching it changes the persona and rules for the next check-in),
+  this week's plan next to the readiness cards (today highlighted; scaled, swapped and skipped sessions badged,
+  with the reason on hover), **Check today's workout** (runs `coach_check_in`: syncs, shows the verdict, the
+  numbers behind it and the adjusted session) and **Export calendar (.ics)** (writes the plan file and reveals it
+  in your file manager, or copies its path). With no plan yet, **Ask Hermes to plan my week** starts that in chat.
 - **Ask Hermes for my readiness brief** sends a prompt to the chat that is on screen (or a new one), so the agent
   answers with the tools. Also in the command palette as *Garmin Trainer: Ask Hermes for my readiness brief*.
 - No key yet, or an expired one: the panel shows the setup steps instead, with an **Add your API key** button that
@@ -304,7 +309,8 @@ Desktop then reloads the panel on every save of `desktop/plugin.js`.
 
 The panel is plain JavaScript (`desktop/plugin.js`, no build step) that imports only the Desktop plugin SDK and
 React, uses the Desktop theme colours so it follows light, dark and custom themes, and reads data only through
-`/api/plugins/garmin-trainer/` (`dashboard/plugin_api.py`). Those routes are read-only, answer with a `state`
+`/api/plugins/garmin-trainer/` (`dashboard/plugin_api.py`). Those routes are read-only against Garmin (the `/coach`
+routes write only the plugin's local database and calendar file), answer with a `state`
 (`ok`, `not_configured`, `auth_error`, `rate_limited`, `error`) instead of HTTP errors, and never return the key
 or the access token:
 
@@ -315,6 +321,10 @@ or the access token:
 | `GET /trends?days=28` | baselines, flags and signals as in `garmin_trends`, plus the daily series (`series=false` to omit) |
 | `GET /series?metric=hrv&days=28` | daily values of one metric: `hrv`, `rhr`, `sleep`, `sleep_score`, `stress`, `body_battery`, `steps`, `intensity` |
 | `GET /status` | key configured, key expiry when the key carries one; `check=true` also tries a token exchange |
+| `GET /coach` | presets and the active one, this week's plan with each session's latest adaptation, the last check-in. Local database only |
+| `POST /coach/preset` | `{"preset_id": ...}`: switch the active preset |
+| `POST /coach/check-in` | run today's check-in (`{"recheck": true}` re-judges); returns the verdict, its inputs and the adjusted sessions |
+| `POST /coach/calendar` | `{"weeks": 4}`: write the `.ics` and return its path |
 
 ## Settings
 

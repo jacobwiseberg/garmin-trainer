@@ -18,6 +18,7 @@ from . import __version__, endpoints, reports, summaries, training, trends
 from .client import (KEY_ENV, KEY_PAGE, AuthError, GarminError, NotConfiguredError, NotFoundError,
                      RateLimitedError, jwt_expiry)
 from .runtime import PLUGIN_ID, Runtime
+from .storage import StorageError
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ def guarded(fn: Callable[..., dict]) -> Callable[..., dict]:
             return _envelope("auth_error", str(exc), key_page=KEY_PAGE, key_env=KEY_ENV)
         except RateLimitedError as exc:
             return _envelope("rate_limited", str(exc))
-        except GarminError as exc:
+        except (GarminError, StorageError) as exc:
             return _envelope("error", str(exc))
         except (TypeError, ValueError) as exc:
             return _envelope("error", f"Invalid request: {exc}")
@@ -417,3 +418,77 @@ def last_activity(activity: Optional[dict]) -> Optional[dict]:
     out = {k: activity[k] for k in keys if activity.get(k) is not None}
     out["type_label"] = activity.get("type_label") or summaries.activity_label(activity.get("type"))
     return out
+
+
+# -- coaching hub ---------------------------------------------------------------------------------
+# Local only: these read and write the trainer database, never the key or the token. The check-in
+# also syncs from Garmin through the same read-only calls as the tools.
+
+def _coach_ctx():
+    from . import presets, storage
+    return storage.open_store(), presets.load()
+
+
+def _verdict_view(result: dict) -> dict:
+    """The parts of a check-in the panel shows."""
+    readiness = result.get("readiness") or {}
+    out = {"date": result.get("date"), "verdict": readiness.get("verdict"), "action": readiness.get("action"),
+           "why": readiness.get("why"), "rule_id": readiness.get("rule_id"), "inputs": readiness.get("inputs") or {},
+           "missing_data": readiness.get("missing_data", False), "sessions": result.get("sessions") or [],
+           "preset": result.get("preset"), "example": (result.get("voice") or {}).get("example")}
+    for key in ("sync_error", "note", "calendar"):
+        if result.get(key):
+            out[key] = result[key]
+    return out
+
+
+@guarded
+def coach_overview(rt: Runtime) -> dict:
+    """Presets, this week's plan with each session's latest adaptation, and the last check-in."""
+    from . import coach, presets, sync
+    store, catalog = _coach_ctx()
+    today = rt.today()
+    preset, note = presets.active(store, catalog)
+    week = coach.week_view(store, coach.week_start_of(today, coach.week_starts_on(rt)))
+    last = store.adaptations(limit=1)
+    out = _envelope("ok", today=today.isoformat(), active=preset.summary(), presets=catalog.listing(),
+                    philosophy=preset.philosophy["summary"], week=week,
+                    today_sessions=[s for s in week["sessions"] if s["day"] == today.isoformat()],
+                    history=sync.status(store))
+    if last:
+        out["last_check_in"] = {"day": last[0]["day"], "action": last[0]["action"], "why": last[0]["reason"],
+                                "inputs": last[0]["readiness"]}
+    if note:
+        out["preset_note"] = note
+    if catalog.errors:
+        out["preset_errors"] = catalog.errors
+    return out
+
+
+@guarded
+def coach_set_preset(rt: Runtime, preset_id: Any) -> dict:
+    from . import coach
+    store, catalog = _coach_ctx()
+    result = coach.set_preset(store, catalog, str(preset_id or ""))
+    return _envelope("ok", active=result["active"], philosophy=result["philosophy"])
+
+
+@guarded
+def coach_check_in(rt: Runtime, *, recheck: bool = False) -> dict:
+    from . import coach
+    store, catalog = _coach_ctx()
+    return _envelope("ok", **_verdict_view(coach.check_in(rt, store, catalog, recheck=recheck)))
+
+
+@guarded
+def coach_export_calendar(rt: Runtime, weeks: Any = 4) -> dict:
+    from . import coach
+    store, _catalog = _coach_ctx()
+    try:
+        weeks = int(weeks)
+    except (TypeError, ValueError):
+        raise ValueError("weeks must be from 1 to 12") from None
+    result = coach.export_calendar(rt, store, weeks=weeks)
+    return _envelope("ok", path=result["path"], events=result["events"], range=result["range"],
+                     cancelled=result["cancelled"])
+

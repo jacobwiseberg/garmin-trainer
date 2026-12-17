@@ -243,6 +243,8 @@ class _StubRouter:
             return fn
         return decorate
 
+    post = get
+
 
 def _load_api(monkeypatch):
     try:
@@ -302,3 +304,105 @@ def test_plugin_api_over_http(api):
         assert response.status_code == 200, path
         assert response.json()["state"] == "ok", path
         assert API_KEY not in response.text
+
+
+# -- coaching hub routes --------------------------------------------------------------------------
+
+@pytest.fixture
+def coach_api(api, monkeypatch, tmp_path, fake):
+    """The panel's private package, pointed at a temporary database and calendar folder."""
+    # a first check-in backfills 90 days; the fake serves the same 28 days of HRV for that window
+    fake.routes[f"/hrv-service/hrv/daily/{TODAY - timedelta(days=89)}/{DAY}"] = fake.routes[
+        f"/hrv-service/hrv/daily/{START}/{DAY}"]
+    pkg = api._PACKAGE_NAME
+    storage = importlib.import_module(pkg + ".storage")
+    presets = importlib.import_module(pkg + ".presets")
+    store = storage.Store.open_path(tmp_path / "trainer.db", secrets=lambda: (API_KEY,))
+    monkeypatch.setattr(storage, "open_store", lambda: store)
+    monkeypatch.setattr(storage, "data_dir", lambda *p: tmp_path.joinpath(*p).mkdir(parents=True, exist_ok=True)
+                        or tmp_path.joinpath(*p))
+    monkeypatch.setattr(presets, "user_presets_dir", lambda: None)
+    api.store, api.storage_mod = store, storage
+    yield api
+    store.close()
+
+
+def _plan_today(api):
+    week = TODAY - timedelta(days=TODAY.weekday())
+    api.store.create_plan(week, [api.storage_mod.Session(TODAY, "Intervals", sport="running", intensity="hard",
+                                                         duration_min=60, zone_low=4, zone_high=5),
+                                 api.storage_mod.Session(week, "Easy run", sport="running", intensity="easy",
+                                                         duration_min=40)])
+
+
+def test_coach_routes(coach_api, tmp_path):
+    empty = coach_api.coach()
+    assert empty["state"] == "ok" and empty["active"]["id"] == "physiologist"
+    assert len(empty["presets"]) == 4 and empty["week"]["sessions"] == [] and empty["today_sessions"] == []
+    assert coach_api.coach_preset({"preset_id": "injury-averse"})["active"]["name"] == "Injury-Averse"
+    bad = coach_api.coach_preset({"preset_id": "yoda"})
+    assert bad["state"] == "error" and "Unknown preset" in bad["message"]
+    assert coach_api.coach_preset(None)["state"] == "error"
+    assert coach_api.coach()["active"]["id"] == "injury-averse"
+
+    _plan_today(coach_api)
+    week = coach_api.coach()["week"]
+    assert [s["title"] for s in week["sessions"]] == ["Easy run", "Intervals"] and week["planned_minutes"] == 100
+
+    result = coach_api.coach_check_in({})
+    assert result["state"] == "ok" and result["verdict"] in ("green", "amber", "red")
+    assert result["inputs"]["hrv_vs_baseline_pct"] < -15  # the fixture's low-HRV night
+    # Injury-Averse, HRV -18% and resting HR +8: below the -20% illness rule, so the -15% rule swaps to recovery
+    assert result["action"] == "swap" and result["rule_id"] == "hrv-drop"
+    assert result["sessions"][0]["action"] == "swapped" and result["example"]
+    assert result["sessions"][0]["after"]["intensity"] == "recovery"
+    after = coach_api.coach()
+    assert after["today_sessions"][0]["status"] == "swapped"
+    assert after["today_sessions"][0]["adaptation"]["action"] == "swapped"
+    assert after["last_check_in"]["day"] == TODAY.isoformat()
+    again = coach_api.coach_check_in({})
+    assert again["sessions"][0]["already_checked_in"] is True
+    assert coach_api.coach_check_in({"recheck": True})["sessions"][0]["before"]["intensity"] == "hard"
+
+    exported = coach_api.coach_calendar({"weeks": 2})
+    assert exported["state"] == "ok" and exported["events"] == 2 and exported["cancelled"] == 0
+    assert exported["path"] == str(tmp_path / "calendar" / "garmin-trainer.ics")
+    assert "Status: swapped" in (tmp_path / "calendar" / "garmin-trainer.ics").read_text()
+    assert coach_api.coach_calendar({"weeks": "many"})["state"] == "error"
+    assert coach_api.coach_calendar({"weeks": 40})["state"] == "error"
+
+
+def test_coach_routes_without_key_or_storage(coach_api, monkeypatch):
+    monkeypatch.setattr(coach_api.RUNTIME, "_key_provider", lambda: None)
+    for client in coach_api.RUNTIME._clients.values():  # the fixture's client carries its own key
+        monkeypatch.setattr(client, "_key_provider", lambda: None)
+    assert coach_api.coach()["state"] == "ok"  # the plan and presets are local
+    result = coach_api.coach_check_in({})
+    assert result["state"] == "ok" and "No Garmin Personal API key" in result["sync_error"]
+
+    def unavailable():
+        raise coach_api.storage_mod.StorageUnavailable("Local storage needs Hermes' plugin storage.")
+    monkeypatch.setattr(coach_api.storage_mod, "open_store", unavailable)
+    for payload in (coach_api.coach(), coach_api.coach_check_in({}), coach_api.coach_calendar({})):
+        assert payload["state"] == "error" and "Local storage needs Hermes" in payload["message"]
+
+
+def test_coach_routes_over_http_never_return_credentials(coach_api):
+    testclient = pytest.importorskip("fastapi.testclient")
+    from fastapi import FastAPI
+    app = FastAPI()
+    app.include_router(coach_api.router, prefix="/api/plugins/garmin-trainer")
+    http = testclient.TestClient(app)
+    _plan_today(coach_api)
+    coach_api.store.add_goal("race", f"pasted {API_KEY}")
+    base = "/api/plugins/garmin-trainer"
+    responses = [http.get(base + "/coach"),
+                 http.post(base + "/coach/preset", json={"preset_id": "drill-sergeant"}),
+                 http.post(base + "/coach/check-in", json={}),
+                 http.post(base + "/coach/check-in"),  # no body at all
+                 http.post(base + "/coach/calendar", json={"weeks": 1})]
+    token = make_jwt(1_793_000_000 + 86_400)
+    for response in responses:
+        assert response.status_code == 200 and response.json()["state"] == "ok", response.text
+        assert API_KEY not in response.text and token not in response.text and "Bearer" not in response.text
+    assert responses[1].json()["active"]["id"] == "drill-sergeant"

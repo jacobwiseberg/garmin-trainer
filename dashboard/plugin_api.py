@@ -1,5 +1,7 @@
-"""Read-only backend for the Hermes Desktop panel, mounted at ``/api/plugins/garmin-trainer/``.
+"""Backend for the Hermes Desktop panel, mounted at ``/api/plugins/garmin-trainer/``.
 
+Read-only against Garmin. The ``/coach`` routes read and write only the plugin's local database (and
+the exported ``.ics``).
 Hermes imports this file on its own (only when ``garmin-trainer`` is in ``plugins.enabled``), so the
 sibling ``garmin_trainer`` package is loaded by path under a private module name. Every route
 answers 200 with a ``state`` (``ok``, ``not_configured``, ``auth_error``, ``rate_limited``,
@@ -13,6 +15,8 @@ import importlib
 import importlib.util
 import sys
 from pathlib import Path
+
+from typing import Optional
 
 from fastapi import APIRouter
 
@@ -83,3 +87,30 @@ def series(metric: str = "hrv", days: str = "28") -> dict:
 def overview(days: str = "28", fresh: str = "false") -> dict:
     """Everything the panel shows in one request; ``fresh=true`` bypasses the short response cache."""
     return panel.overview(RUNTIME, days, fresh=_flag(fresh))
+
+
+# -- coaching hub (local database; the check-in also syncs read-only from Garmin) ------------------
+
+@router.get("/coach")
+def coach() -> dict:
+    """Presets, this week's plan with adaptations, and the last check-in."""
+    return panel.coach_overview(RUNTIME)
+
+
+@router.post("/coach/preset")
+def coach_preset(payload: Optional[dict] = None) -> dict:
+    """Switch the active preset: ``{"preset_id": "injury-averse"}``."""
+    return panel.coach_set_preset(RUNTIME, (payload or {}).get("preset_id"))
+
+
+@router.post("/coach/check-in")
+def coach_check_in(payload: Optional[dict] = None) -> dict:
+    """Judge today's readiness and adapt today's session; ``{"recheck": true}`` re-judges."""
+    return panel.coach_check_in(RUNTIME, recheck=_flag((payload or {}).get("recheck", False)))
+
+
+@router.post("/coach/calendar")
+def coach_calendar(payload: Optional[dict] = None) -> dict:
+    """Write the plan to ``plugin-data/garmin-trainer/calendar/garmin-trainer.ics``; returns its path."""
+    return panel.coach_export_calendar(RUNTIME, (payload or {}).get("weeks", 4))
+

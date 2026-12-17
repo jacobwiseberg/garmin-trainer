@@ -37,10 +37,10 @@ let pluginCtx = null
 
 class BackendError extends Error {}
 
-async function rest(path) {
+async function rest(path, options = {}) {
   if (!pluginCtx) throw new BackendError('The Garmin plugin is not loaded.')
   try {
-    return await pluginCtx.rest(path, { timeoutMs: 45000 })
+    return await pluginCtx.rest(path, { timeoutMs: 45000, ...options })
   } catch (error) {
     throw new BackendError(String(error?.message || error || 'Request failed'))
   }
@@ -231,12 +231,12 @@ function activityIcon(type) {
 
 const wait = ms => new Promise(resolve => (pluginCtx ? pluginCtx.setTimeout(resolve, ms) : resolve()))
 
-export async function askHermes(prompt = BRIEF_PROMPT) {
+export async function askHermes(prompt = BRIEF_PROMPT, what = 'your readiness brief') {
   const composer = host.composer
   try {
     // A chat composer is on screen (the pane next to a chat): send it there.
     if (composer?.submit?.(null, prompt)) {
-      host.notify({ kind: 'success', message: 'Asked Hermes for your readiness brief.' })
+      host.notify({ kind: 'success', message: `Asked Hermes for ${what}.` })
       return true
     }
     // Full-page view: go back to the chat, then send once its composer is mounted.
@@ -244,7 +244,7 @@ export async function askHermes(prompt = BRIEF_PROMPT) {
     for (const delay of [150, 350, 700]) {
       await wait(delay)
       if (composer?.submit?.(null, prompt)) {
-        host.notify({ kind: 'success', message: 'Asked Hermes for your readiness brief.' })
+        host.notify({ kind: 'success', message: `Asked Hermes for ${what}.` })
         return true
       }
     }
@@ -284,6 +284,264 @@ function AskButton({ compact = false }) {
     'aria-busy': sending ? 'true' : 'false',
     title: busy ? 'Hermes is working; the request will follow the current turn.' : 'Sends a prompt to the chat',
     children: [jsx(Icon, { name: 'spark' }), jsx('span', { children: 'Ask Hermes for my readiness brief' })]
+  })
+}
+
+// -- coaching hub -------------------------------------------------------------------------------
+// Local data only (the plugin's database): the active preset, this week's plan and the check-in.
+
+export const PLAN_PROMPT =
+  'Plan my next training week with my Garmin Trainer coach: sync my Garmin history first ' +
+  '(garmin_sync_history), then use coach_generate_plan. Ask me only for what you need: my goal, ' +
+  'my sport and the days I can train.'
+
+const VERDICT_TONE = { green: 'good', amber: 'warn', red: 'bad' }
+const VERDICT_LABEL = { green: 'Ready', amber: 'Adjust', red: 'Rest' }
+const STATUS_LABEL = {
+  planned: 'Planned', kept: 'As planned', scaled: 'Scaled', swapped: 'Swapped', skipped: 'Skipped',
+  completed: 'Done', missed: 'Missed'
+}
+const STATUS_TONE = { scaled: 'warn', swapped: 'warn', skipped: 'bad', completed: 'good', kept: 'good' }
+
+function useCoach() {
+  const profile = useValue(host.state.profile)
+  return useQuery({
+    queryKey: [ID, profile, 'coach'],
+    queryFn: () => rest('/coach'),
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: false
+  })
+}
+
+const refreshCoach = () => queryClient.invalidateQueries({ queryKey: [ID] })
+
+export function sessionMeta(s) {
+  const bits = []
+  if (s.duration_min) bits.push(`${s.duration_min} min`)
+  if (s.zone_low && s.zone_high) bits.push(s.zone_low === s.zone_high ? `zone ${s.zone_low}` : `zones ${s.zone_low}-${s.zone_high}`)
+  if (s.hr_low_bpm && s.hr_high_bpm) bits.push(`${s.hr_low_bpm}-${s.hr_high_bpm} bpm`)
+  if (s.start_time) bits.push(s.start_time)
+  return bits.join(' · ')
+}
+
+function signed(value, digits = 0) {
+  const n = Number(value)
+  return `${n > 0 ? '+' : n < 0 ? '−' : '±'}${num(Math.abs(n), digits)}`
+}
+
+export function inputsText(inputs = {}) {
+  const bits = []
+  if (inputs.hrv_vs_baseline_pct != null) bits.push(`HRV ${signed(inputs.hrv_vs_baseline_pct)}% vs baseline`)
+  if (inputs.resting_hr_vs_baseline_bpm != null) bits.push(`resting HR ${signed(inputs.resting_hr_vs_baseline_bpm)} bpm`)
+  if (inputs.sleep_hours != null) bits.push(`sleep ${num(inputs.sleep_hours, 1)} h`)
+  if (inputs.sleep_score != null) bits.push(`sleep score ${num(inputs.sleep_score)}`)
+  if (inputs.body_battery_wake != null) bits.push(`Body Battery ${num(inputs.body_battery_wake)} at wake`)
+  if (inputs.hrv_status) bits.push(`HRV status ${String(inputs.hrv_status).toLowerCase()}`)
+  return bits.join(' · ')
+}
+
+function shortDay(text) {
+  const d = parseLocal(text)
+  return d ? d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric' }) : text
+}
+
+function PresetPicker({ coach }) {
+  const [saving, setSaving] = useState(false)
+  const onChange = async event => {
+    const id = event.target.value
+    setSaving(true)
+    try {
+      const result = await rest('/coach/preset', { method: 'POST', body: { preset_id: id } })
+      if (result?.state === 'ok') host.notify({ kind: 'success', message: `Coach: ${result.active.name}` })
+      else host.notify({ kind: 'warning', message: result?.message || 'Could not switch the coach.' })
+    } catch (error) {
+      host.notify({ kind: 'warning', message: String(error.message || error) })
+    } finally {
+      setSaving(false)
+      refreshCoach()
+    }
+  }
+  return jsxs('label', {
+    className: 'gc-preset',
+    children: [
+      jsx('span', { className: 'gc-sr', children: 'Coach preset' }),
+      jsx('select', {
+        className: 'gc-select',
+        value: coach.active?.id || '',
+        disabled: saving,
+        onChange,
+        children: (coach.presets || []).map(p => jsx('option', { value: p.id, children: p.name }, p.id))
+      })
+    ]
+  })
+}
+
+function CheckInResult({ result }) {
+  if (!result) return null
+  if (result.state && result.state !== 'ok')
+    return jsx('p', { className: 'gc-fineprint', role: 'alert', children: result.message || 'The check-in failed.' })
+  const tone = VERDICT_TONE[result.verdict] || 'neutral'
+  const sessions = result.sessions || []
+  return jsxs('div', {
+    className: 'gc-verdict',
+    'data-tone': tone,
+    role: 'status',
+    children: [
+      jsxs('div', {
+        className: 'gc-verdict-head',
+        children: [
+          jsx(Badge, { tone, children: VERDICT_LABEL[result.verdict] || result.verdict }),
+          jsx('p', { className: 'gc-verdict-why', children: result.why })
+        ]
+      }),
+      inputsText(result.inputs) && jsx('p', { className: 'gc-verdict-inputs', children: inputsText(result.inputs) }),
+      ...sessions.map(s =>
+        jsx(
+          'p',
+          {
+            className: 'gc-verdict-session',
+            children: s.already_checked_in
+              ? `Already checked in: ${s.session?.title} (${STATUS_LABEL[s.action] || s.action}).`
+              : `${STATUS_LABEL[s.action] || s.action}: ${s.after?.title}${sessionMeta(s.after || {}) ? ` · ${sessionMeta(s.after)}` : ''}`
+          },
+          s.session_id || s.session?.id
+        )
+      ),
+      result.note && jsx('p', { className: 'gc-fineprint', children: result.note }),
+      result.sync_error && jsx('p', { className: 'gc-fineprint', children: `Using stored data: ${result.sync_error}` })
+    ]
+  })
+}
+
+function WeekPlan({ week, today }) {
+  const sessions = week?.sessions || []
+  if (!sessions.length)
+    return jsxs('div', {
+      className: 'gc-week-empty',
+      children: [
+        jsx('p', { className: 'gc-fineprint', children: 'No plan for this week yet.' }),
+        jsx('button', {
+          type: 'button',
+          className: 'gc-button',
+          onClick: () => void askHermes(PLAN_PROMPT, 'a training plan'),
+          children: [jsx(Icon, { name: 'spark' }), 'Ask Hermes to plan my week']
+        })
+      ]
+    })
+  return jsx('ol', {
+    className: 'gc-week',
+    'aria-label': 'This week’s plan',
+    children: sessions.map(s => {
+      const status = s.adaptation?.action || s.status
+      return jsxs(
+        'li',
+        {
+          'data-today': s.day === today ? 'true' : 'false',
+          'data-status': s.status,
+          title: s.adaptation?.why || s.description || '',
+          children: [
+            jsx('span', { className: 'gc-week-day', children: shortDay(s.day) }),
+            jsxs('span', {
+              className: 'gc-week-main',
+              children: [
+                jsx('span', { className: 'gc-week-title', children: s.title }),
+                jsx('span', { className: 'gc-week-meta', children: sessionMeta(s) })
+              ]
+            }),
+            status && status !== 'planned' && jsx(Badge, { tone: STATUS_TONE[status], children: STATUS_LABEL[status] || status })
+          ]
+        },
+        s.id
+      )
+    })
+  })
+}
+
+async function exportCalendar() {
+  try {
+    const result = await rest('/coach/calendar', { method: 'POST', body: { weeks: 4 } })
+    if (result?.state !== 'ok') {
+      host.notify({ kind: 'warning', message: result?.message || 'Could not export the calendar.' })
+      return
+    }
+    const revealed = await pluginCtx?.os?.revealPath?.(result.path)
+    if (revealed) {
+      host.notify({ kind: 'success', message: `Exported ${result.events} sessions. Import the .ics into your calendar.` })
+      return
+    }
+    const copied = await pluginCtx?.os?.writeClipboard?.(result.path)
+    host.notify({
+      kind: 'info',
+      message: `Exported ${result.events} sessions to ${result.path}${copied ? ' (path copied)' : ''}.`
+    })
+  } catch (error) {
+    host.notify({ kind: 'warning', message: String(error.message || error) })
+  }
+}
+
+export function CoachSection() {
+  const { data: coach, error } = useCoach()
+  const [checking, setChecking] = useState(false)
+  const [result, setResult] = useState(null)
+  if (error || !coach) return null
+  if (coach.state !== 'ok')
+    return jsx('section', {
+      className: 'gc-section',
+      children: jsx('p', { className: 'gc-fineprint', children: coach.message || 'The coach is unavailable.' })
+    })
+  const checkIn = async () => {
+    setChecking(true)
+    try {
+      setResult(await rest('/coach/check-in', { method: 'POST', body: {} }))
+    } catch (err) {
+      setResult({ state: 'error', message: String(err.message || err) })
+    } finally {
+      setChecking(false)
+      refreshCoach()
+    }
+  }
+  const last = !result && coach.last_check_in?.day === coach.today ? coach.last_check_in : null
+  return jsxs('section', {
+    className: 'gc-section gc-coach',
+    'aria-labelledby': 'gc-coach-title',
+    children: [
+      jsxs('div', {
+        className: 'gc-coach-head',
+        children: [
+          jsxs('h2', {
+            id: 'gc-coach-title',
+            className: 'gc-section-title',
+            children: ['Coach', jsx('span', { className: 'gc-section-note', children: 'this week' })]
+          }),
+          jsx(PresetPicker, { coach })
+        ]
+      }),
+      coach.preset_note && jsx('p', { className: 'gc-fineprint', children: coach.preset_note }),
+      jsx(WeekPlan, { week: coach.week, today: coach.today }),
+      jsxs('div', {
+        className: 'gc-actions',
+        children: [
+          jsxs('button', {
+            type: 'button',
+            className: 'gc-button gc-button-primary',
+            onClick: checkIn,
+            disabled: checking,
+            'aria-busy': checking ? 'true' : 'false',
+            children: [jsx(Icon, { name: checking ? 'refresh' : 'spark', className: checking ? 'gc-icon gc-spin' : 'gc-icon' }),
+              checking ? 'Checking…' : 'Check today’s workout']
+          }),
+          (coach.week?.sessions || []).length > 0 &&
+            jsx('button', { type: 'button', className: 'gc-button', onClick: exportCalendar, children: 'Export calendar (.ics)' })
+        ]
+      }),
+      jsx(CheckInResult, { result }),
+      last &&
+        jsx('p', {
+          className: 'gc-fineprint',
+          children: `Checked in today: ${STATUS_LABEL[last.action] || last.action}. ${last.why}`
+        })
+    ]
   })
 }
 
@@ -735,7 +993,10 @@ export function GarminPanel() {
         jsxs('div', {
           className: 'gc-columns',
           children: [
-            jsx(Signals, { signals: data.signals || [], days: data.window_days || DAYS }),
+            jsxs('div', {
+              className: 'gc-side',
+              children: [jsx(CoachSection, {}), jsx(Signals, { signals: data.signals || [], days: data.window_days || DAYS })]
+            }),
             jsxs('div', {
               className: 'gc-side',
               children: [jsx(LastActivity, { activity: data.last_activity }), jsx(FitnessAge, { age: data.fitness_age })]
@@ -823,6 +1084,25 @@ const CSS = `
 .gc-ask:hover{filter:brightness(1.08)}
 .gc-ask:disabled{cursor:progress;opacity:.75}
 
+.gc-coach-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.gc-select{max-width:62%;padding:3px 6px;border:1px solid var(--gc-line);border-radius:7px;font:inherit;font-size:12px;color:inherit;background:transparent}
+.gc-week{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
+.gc-week li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--gc-soft);border-radius:8px}
+.gc-week li[data-today=true]{border-color:var(--ui-accent)}
+.gc-week-day{font-size:11px;font-variant-numeric:tabular-nums;color:var(--ui-text-tertiary)}
+.gc-week-main{display:flex;flex-direction:column;min-width:0}
+.gc-week-title{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc-week-meta{font-size:11.5px;color:var(--ui-text-secondary)}
+.gc-week li[data-status=skipped] .gc-week-title{text-decoration:line-through;color:var(--ui-text-tertiary)}
+.gc-week-empty{display:flex;flex-direction:column;gap:8px}
+.gc-actions{display:flex;flex-wrap:wrap;gap:8px}
+.gc-actions .gc-button{align-self:auto}
+.gc-verdict{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--gc-tone) 35%,transparent);border-radius:10px;background:color-mix(in srgb,var(--gc-tone) 8%,transparent);--gc-tone:var(--ui-text-tertiary)}
+.gc-verdict[data-tone=good]{--gc-tone:var(--gc-good)}
+.gc-verdict[data-tone=warn]{--gc-tone:var(--gc-warn)}
+.gc-verdict[data-tone=bad]{--gc-tone:var(--gc-bad)}
+.gc-verdict-head{display:flex;align-items:baseline;gap:8px}
+.gc-verdict-inputs,.gc-verdict-session{font-size:12px;color:var(--ui-text-secondary)}
 .gc-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .gc-section{display:flex;flex-direction:column;gap:8px;min-width:0}
 .gc-section-title{display:flex;align-items:baseline;gap:8px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ui-text-tertiary)}
