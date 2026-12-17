@@ -1,7 +1,7 @@
 name: garmin-trainer
 label: Garmin Trainer (unofficial)
 kind: standalone
-version: "0.2.0"
+version: "0.3.0"
 author: jacobwiseberg
 license: MIT
 homepage: https://github.com/jacobwiseberg/garmin-trainer
@@ -9,7 +9,8 @@ description: >-
   Read-only Garmin Connect data (sleep, HRV, Body Battery, stress, steps, heart rate, activities, heart-rate
   zones, fitness age, weight) through Garmin's official Personal API, with deterministic baselines, training
   intensity and trend flags, plus a coach: swappable presets, local history, weekly plans, daily readiness
-  check-ins that adapt the session, and .ics calendar export. Forked from adrianlaborda/hermes-garmin
+  check-ins that adapt the session, .ics calendar export, and a guided setup that stores the key in Hermes'
+  secret store. Forked from adrianlaborda/hermes-garmin
   (garmin-connect); do not enable both. Unofficial.
 requires_hermes: ">=0.22.2"
 # Same variable as config_schema.api_key: requires_env makes `hermes plugins install` prompt for it and

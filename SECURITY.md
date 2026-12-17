@@ -25,7 +25,10 @@ Never include a real Garmin Personal API key, access token or health data in a r
   behind Hermes' dashboard authentication like every `/api/` route, refuses a request the plugin host marks as
   not admitted, never echoes the body (no validation error reflects it), and replaces any store error with a fixed
   message. The panel clears the field before sending and keeps the key in no storage. There is no fallback file.
-  The local database keeps only when the key was verified and when it expires.
+  The local database keeps only when the key was verified and when it expires. Hermes has no operating-system
+  keychain backend for these keys (its vault keychain protects browser logins only), so the `.env` file, readable
+  only by your user, is where the key rests unless you resolve it from Bitwarden, 1Password or a command through
+  `hermes secrets`; the plugin then reads it from there, read-only.
 - **Chat and slash commands never take the key.** `/garmin` and the `coach_onboarding_status` tool refuse text that
   looks like a key or token (and any argument named like one) without using, saving or repeating it, and tell
   the user to replace that key. The skill tells the model never to ask for the key in chat; when the key is

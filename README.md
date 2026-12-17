@@ -62,15 +62,20 @@ that records the metrics you want. MIT licensed ([LICENSE](LICENSE)). Changes ar
    Leave **Enable agent plugin after install** checked: Desktop turns on both halves of the package (its
    **Agent** and **Desktop** switches in the **Garmin Trainer** row) and the **Garmin Trainer** panel opens on the right. A
    toast saying the plugin needs `GARMIN_PERSONAL_API_KEY` is expected: that is the next step.
-3. Select **Add your API key** in the Garmin Trainer panel. It opens the plugin's own page, **Settings > Plugins >
-   garmin-trainer** (also reachable with the gear in its row under Capabilities > Plugins). Paste the key in
-   **Garmin Personal API key** and select **Save settings**. Desktop stores it in the profile's `.env`,
-   never in `config.yaml`, and the field then shows it as set.
-4. Back in the panel, select **Check again**. No restart is needed: the panel and the plugin read the key on
-   every request. The Garmin tools join the agent within about 30 seconds; start a new chat if one that was
-   already open does not see them.
+3. The panel opens the **Set up your coach** walkthrough:
+   1. **Connect your key.** Paste it in the key field and select **Save**, then **Test connection**. The
+      field is write-only: the key goes straight to Hermes' credential store for this profile and is never
+      shown again. (**Other ways to add the key** opens Settings > Plugins > garmin-trainer instead.)
+   2. **Choose your coach** from the four preset cards.
+   3. **Set your goal and week:** primary goal, training days per week, and whether your week starts on
+      Sunday, Monday or Saturday.
+   4. **Sync & build my first week:** reads 90 days of history (read-only), computes your baselines and plans
+      the first week; the coaching hub takes over from there.
 
-When the key expires, the panel says so and the same button takes you to the field to paste a new one.
+   No restart is needed: the panel and the plugin read the key on every request. The Garmin tools join the
+   agent within about 30 seconds; start a new chat if one that was already open does not see them.
+
+When the key expires, the panel says so, and the walkthrough's key step reopens for the new one.
 
 ### From a terminal
 
@@ -81,7 +86,21 @@ hermes plugins enable garmin-trainer
 
 The installer asks for `GARMIN_PERSONAL_API_KEY` with a masked prompt and saves it to your profile's `.env`.
 To set or replace it later: `hermes plugins config garmin-trainer` (a masked prompt, so the key never lands on a
-command line or in your shell history).
+command line or in your shell history). Then run `/garmin setup` in any chat to create your coach.
+
+### Where the key lives
+
+Hermes keeps the key in this profile's credential store: the profile's `.env` file (readable only by you, mode
+`0600`), written through Hermes' own secret store API. That is the same place whichever way you enter it: the
+walkthrough's key field, Settings > Plugins, `hermes plugins config`, or Hermes' masked "Skill setup" prompt in a
+chat. If you resolve secrets from Bitwarden, 1Password or a command (`hermes secrets`), the plugin reads it from
+there too. Hermes has no operating-system keychain for these keys (its keychain protects browser logins only), and
+the plugin never writes the key anywhere else: not to its database, its logs, or the panel.
+
+> [!WARNING]
+> Never paste your API key into a chat message. Messages go to your model provider and stay in the transcript.
+> `/garmin` and the coach tools refuse anything that looks like a key, but by then it is already in the chat:
+> delete that key in Garmin Connect and create a new one.
 
 ### Check it
 
@@ -469,7 +488,8 @@ over HTTP; with Node installed, `tests/test_desktop_js.py` also renders the pane
 ## Roadmap
 
 Shipped in 0.2.0: local history and baselines, coach presets, plans, check-ins with an adaptation log, `.ics`
-export and the Desktop coaching hub. Next:
+export and the Desktop coaching hub. Shipped in 0.3.0: the guided onboarding walkthrough (Desktop card,
+`/garmin setup`, `coach_onboarding_status`) and key setup through Hermes' secret store. Next:
 
 - mark sessions completed automatically by matching them to synced activities;
 - feed the adaptation log back into planning (repeated swaps shrink the next week);
