@@ -67,7 +67,7 @@ def test_registrations_match_the_manifest(ctx):
     assert sorted(ctx.hooks) == sorted(MANIFEST["provides_hooks"])
     required = [e["name"] for e in MANIFEST["requires_env"]]
     assert all(t["requires_env"] == required for t in ctx.tools.values())
-    assert set(MANIFEST["config_schema"]) == {"api_key", "region", "timezone", "inject_daily_context"}
+    assert set(MANIFEST["config_schema"]) == {"api_key", "region", "timezone", "week_starts_on", "inject_daily_context"}
     # The Desktop settings form stores the key under the same env name the plugin reads.
     api_key = MANIFEST["config_schema"]["api_key"]
     assert api_key["type"] == "secret" and api_key["env"] == "GARMIN_PERSONAL_API_KEY" == required[0]

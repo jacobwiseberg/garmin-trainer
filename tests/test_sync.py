@@ -136,9 +136,16 @@ def test_nothing_private_or_secret_reaches_the_file(history, runtime, tmp_path):
     blob = b"".join(p.read_bytes() for p in tmp_path.iterdir() if p.name.startswith("private.db"))
     token = make_jwt(history.clock.now + 86_400)
     first = fixture("activities")[0]
-    for secret in (API_KEY, token, first["ownerFullName"], first["ownerDisplayName"],
-                   str(first["startLatitude"]), str(first["ownerId"])):
-        assert str(secret).encode() not in blob, secret
+    # distinctive values only: a short number such as ownerId can occur in any timestamp
+    for secret in (API_KEY, token, first["ownerFullName"], first["ownerDisplayName"]):
+        assert len(secret) >= 8 and secret.encode() not in blob, secret
+    # coordinates are numbers (stored as binary), so check that no column or value could hold them
+    reopened = Store.open_path(path)
+    columns = {r["name"] for r in reopened._query("SELECT name FROM pragma_table_info('activities')")}
+    assert not {c for c in columns if "owner" in c or "lat" in c or "lon" in c}
+    values = {v for row in reopened._query("SELECT * FROM activities") for v in row.values()}
+    assert not values & {first["startLatitude"], first["startLongitude"], first["endLatitude"], first["endLongitude"]}
+    reopened.close()
 
 
 # -- the tool -------------------------------------------------------------------------------------

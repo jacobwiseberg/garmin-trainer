@@ -37,6 +37,10 @@ provides_tools:
   - garmin_training_load
   - garmin_fitness_age
   - garmin_sync_history
+  - coach_set_preset
+  - coach_generate_plan
+  - coach_check_in
+  - coach_export_calendar
 provides_hooks:
   - pre_llm_call
 config_schema:
@@ -148,6 +152,14 @@ config_schema:
     description: >-
       Decides which day is "today". auto (default) uses the time zone in your Garmin profile, then Hermes'
       timezone setting, then the server's. Pick a zone only if Garmin's is wrong for you.
+  week_starts_on:
+    type: str
+    choices: [monday, sunday, saturday]
+    default: monday
+    label: Training week starts on
+    description: >-
+      The first day of each planned training week and of calendar exports. Pick sunday for a Sunday-Thursday
+      work week.
   inject_daily_context:
     type: bool
     default: false

@@ -600,6 +600,12 @@ class Store:
             "SELECT s.*, p.preset_id FROM plan_sessions s JOIN plans p ON p.id = s.plan_id "
             "WHERE s.day = ? AND p.status = 'active' ORDER BY s.slot", (_day(day),))
 
+    def sessions_between(self, start: Any, end: Any) -> list[dict]:
+        """Sessions of active plans from ``start`` to ``end`` (inclusive), in calendar order."""
+        return self._query(
+            "SELECT s.*, p.preset_id FROM plan_sessions s JOIN plans p ON p.id = s.plan_id "
+            "WHERE s.day BETWEEN ? AND ? AND p.status = 'active' ORDER BY s.day, s.slot", (_day(start), _day(end)))
+
     def session(self, session_id: int) -> Optional[dict]:
         rows = self._query("SELECT * FROM plan_sessions WHERE id = ?", (int(session_id),))
         return rows[0] if rows else None
@@ -693,6 +699,20 @@ def open_store() -> Store:
 def _known_secrets() -> tuple[str, ...]:
     key = read_api_key()
     return (key,) if key else ()
+
+
+def data_dir(*parts: str) -> Path:
+    """``<HERMES_HOME>/plugin-data/garmin-trainer/<parts>``, created; for exported files."""
+    try:
+        from plugins.plugin_storage import plugin_data_dir
+    except Exception:
+        raise StorageUnavailable("Local storage needs Hermes' plugin storage (plugins.plugin_storage).") from None
+    try:
+        target = plugin_data_dir(PLUGIN_ID).joinpath(*parts)
+    except FileNotFoundError:
+        raise StorageUnavailable("The active Hermes profile no longer exists; nothing was stored.") from None
+    target.mkdir(parents=True, exist_ok=True)
+    return target
 
 
 def close_all() -> None:

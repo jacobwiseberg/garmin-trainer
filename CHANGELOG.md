@@ -21,12 +21,24 @@ All notable changes to the `garmin-trainer` plugin are documented here. The form
   each mapped to keep, scale, swap or skip, with an action for missing data. Every preset is validated; user
   presets in `<HERMES_HOME>/plugin-data/garmin-trainer/presets/` can add new presets or replace a built-in,
   optionally starting from one with `"extends"`, and invalid files are skipped with a reason. The active
-  preset is saved in the local database. No tool uses presets yet.
+  preset is saved in the local database.
 - `garmin_sync_history`: copies daily metrics (sleep, HRV and status, resting HR, Body Battery including at
   wake, stress, steps, intensity minutes) and activities' training fields into the local database and recomputes
   28-day baselines from it with the same arithmetic as `garmin_trends`. The first sync backfills 90 days (up to
   365); later syncs top up from three days before the newest stored day. `status_only` reports what is stored
   without contacting Garmin. README and SECURITY.md document that this history is stored unencrypted.
+- Coach tools. `coach_set_preset` lists or switches presets. `coach_generate_plan` builds and saves 1-8 weeks of
+  sessions from the active preset (sessions and hard sessions per week, spacing, long session, +N%/week
+  progression and deloads, zones with bpm from the user's Garmin settings), sized from synced training volume,
+  honouring available days, a session cap and a start time, which are remembered. `coach_check_in` syncs, judges
+  last night's HRV and resting heart rate against the user's own 28-day baseline plus sleep, sleep score, Body
+  Battery at wake and HRV status with the preset's rules (most severe match wins; multi-day rules need
+  consecutive days), keeps, scales, swaps or skips today's session, and logs the reason; it is idempotent, and
+  `recheck` re-judges from the original prescription. `coach_export_calendar` writes an RFC 5545 `.ics` with one
+  stable `UID` per session, so re-imports update events and skipped sessions are cancelled. Every coach result
+  carries the preset's voice for the model.
+- `week_starts_on` setting (`monday`, `sunday` or `saturday`) for plans and calendar exports.
+- The skill explains the coaching workflow and keeps its safety rules above any persona.
 
 ### Changed
 

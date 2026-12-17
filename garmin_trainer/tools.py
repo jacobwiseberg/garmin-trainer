@@ -296,6 +296,44 @@ def sync_history(args: dict) -> dict:
     return result
 
 
+def _coach():
+    from . import coach, presets, storage
+    return coach, storage.open_store(), presets.load()
+
+
+@_tool
+def set_preset(args: dict) -> dict:
+    """Show the coach presets, or switch the active one."""
+    coach, store, catalog = _coach()
+    if not str(args.get("preset_id") or "").strip():
+        return coach.preset_overview(store, catalog)
+    return coach.set_preset(store, catalog, str(args["preset_id"]))
+
+
+@_tool
+def generate_plan(args: dict) -> dict:
+    """Generate and save weekly training plans from the active preset."""
+    coach, store, catalog = _coach()
+    return coach.generate_plan(RUNTIME, store, catalog, args)
+
+
+@_tool
+def check_in(args: dict) -> dict:
+    """Judge today's readiness and adapt today's planned session."""
+    coach, store, catalog = _coach()
+    day = parse_day(args["date"], RUNTIME.today()) if args.get("date") else None
+    return coach.check_in(RUNTIME, store, catalog, day=day, sync_first=args.get("sync", True) is not False,
+                          recheck=bool(args.get("recheck")))
+
+
+@_tool
+def export_calendar(args: dict) -> dict:
+    """Write the plan to an .ics calendar file."""
+    coach, store, _catalog = _coach()
+    weeks = args.get("weeks", coach.EXPORT_WEEKS)
+    return coach.export_calendar(RUNTIME, store, weeks=weeks)
+
+
 TOOLS: tuple[tuple[str, dict, Callable[..., str], str], ...] = (
     ("garmin_today", _schema(
         "garmin_today",
@@ -418,4 +456,53 @@ TOOLS: tuple[tuple[str, dict, Callable[..., str], str], ...] = (
          "baselines": {"type": "boolean", "description": "Recompute baselines after syncing (default true)."},
          "status_only": {"type": "boolean", "description": "Only report what the local history holds."}}),
      sync_history, "💾"),
+    ("coach_set_preset", _schema(
+        "coach_set_preset",
+        "Coach presets: without preset_id, list them (The Physiologist, The Drill Sergeant, Minimum Effective "
+        "Dose, Injury-Averse and any user presets) with the active one and its voice; with preset_id, make it "
+        "the active coach. The preset decides the persona and tone to answer in, the training philosophy used "
+        "for plans and the readiness rules used for check-ins.",
+        {"preset_id": {"type": "string", "description": "Preset to activate, e.g. 'injury-averse'. Omit to list."}}),
+     set_preset, "🎭"),
+    ("coach_generate_plan", _schema(
+        "coach_generate_plan",
+        "Generate and save 1-8 weeks of training sessions from the active preset's philosophy (intensity split, "
+        "sessions and hard sessions per week, spacing, long session, progression and deloads), sized from the "
+        "user's recent synced training volume. Replaces the active plan of the same weeks. Sessions get target "
+        "heart-rate zones (and bpm from the user's Garmin zones). Run garmin_sync_history first for a better "
+        "volume estimate. Constraints given here are remembered for later plans.",
+        {"goal": {"type": "string", "description": "What the plan is for, e.g. 'Half marathon in March'."},
+         "target_date": {"type": "string", "description": "Goal date (YYYY-MM-DD), if any."},
+         "sport": {"type": "string", "enum": ["running", "cycling", "swimming", "strength", "general"]},
+         "weeks": {"type": "integer", "minimum": 1, "maximum": 8, "description": "Default 1."},
+         "days_per_week": {"type": "integer", "minimum": 1, "maximum": 7,
+                           "description": "Training days; limited by the preset's range."},
+         "minutes_per_week": {"type": "integer", "minimum": 30, "maximum": 3000,
+                              "description": "Week 1 volume instead of the synced history."},
+         "available_days": {"type": "array", "items": {"type": "string"},
+                            "description": "Weekdays the user can train, e.g. ['sun', 'tue', 'thu']."},
+         "max_session_min": {"type": "integer", "minimum": 20, "maximum": 600},
+         "start_time": {"type": "string", "description": "Usual start time HH:MM, for calendar events."},
+         "start_date": {"type": "string", "description": "First day of week 1 (YYYY-MM-DD). Default: today if "
+                                                         "the week starts today, else the next week start."},
+         "preset_id": {"type": "string", "description": "Use this preset for the plan without switching."}}),
+     generate_plan, "🗓️"),
+    ("coach_check_in", _schema(
+        "coach_check_in",
+        "Daily check-in: sync the latest Garmin data, compare last night's HRV, resting heart rate, sleep and "
+        "Body Battery at wake with the user's own baseline using the active preset's readiness rules, and keep, "
+        "scale, swap or skip today's planned session. Saves the adjusted session and logs why. Answer in the "
+        "returned voice, quote the reason and the numbers, and never push through illness signs.",
+        {"date": {"type": "string", "description": "Day to judge (default today)."},
+         "recheck": {"type": "boolean", "description": "Re-judge a session already checked in today."},
+         "sync": {"type": "boolean", "description": "Fetch fresh data first (default true)."}}),
+     check_in, "✅"),
+    ("coach_export_calendar", _schema(
+        "coach_export_calendar",
+        "Write the active training plan (from the start of this week, 4 weeks by default) to an .ics calendar "
+        "file in the plugin's data folder and return its path. Re-exporting updates the same events instead of "
+        "duplicating them; skipped sessions are exported as cancelled. Garmin's API is read-only, so this is "
+        "how plans reach a calendar.",
+        {"weeks": {"type": "integer", "minimum": 1, "maximum": 12, "description": "Weeks to include."}}),
+     export_calendar, "📆"),
 )

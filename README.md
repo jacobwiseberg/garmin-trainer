@@ -112,10 +112,55 @@ All tools are read-only against Garmin. Dates are your local calendar days and d
 | `garmin_training_load` | Time in heart-rate zones 1-5 over the last N days (7 by default) against your weekly average of the 4 weeks before, easy/moderate/hard shares, time per activity type, intensity minutes vs the weekly goal, and flags |
 | `garmin_fitness_age` | Garmin's fitness age vs your age, previous and achievable fitness age, and its inputs (vigorous days and minutes per week, resting HR, BMI or body fat) against Garmin's targets, most effective first |
 | `garmin_sync_history` | Copies your daily metrics and activities' training fields into a local database and refreshes 28-day baselines (see [Local history](#local-history)); `status_only` reports what is stored |
+| `coach_set_preset` | Lists the coach presets or switches the active one (see [Coaching](#coaching)) |
+| `coach_generate_plan` | Generates and saves 1-8 weeks of sessions from the active preset, sized from your synced training volume |
+| `coach_check_in` | Judges today's readiness against your baseline with the preset's rules; keeps, scales, swaps or skips today's session and logs why |
+| `coach_export_calendar` | Writes the plan to an `.ics` file for your calendar app |
 
 Responses are compact summaries made for a model to read: units in the field names (`_bpm`, `_km`, `_ms`),
 durations as `h:mm`, local times, and no GPS coordinates, profile or social fields. Every data tool takes
 `raw: true` when Hermes needs Garmin's full payload.
+
+### Coaching
+
+The coach turns the data into a plan and adapts it every morning. All decisions are deterministic plugin code
+driven by the active **preset**; the model only explains them, in the preset's voice.
+
+| Preset | Character | Reacts to an HRV drop at | Progression |
+|---|---|---|---|
+| **The Physiologist** (default) | Calm, data-first; polarized 80/5/15 | -10% (scale), -20% (swap) | +10%/week, deload every 4th week |
+| **The Drill Sergeant** | Blunt and encouraging; consistency first | -18% (trim), -25% (swap) | +10%/week, deload every 4th week |
+| **Minimum Effective Dose** | Economical; 2-4 short sessions | -15% (skip) | +5%/week, deload every 6th week |
+| **Injury-Averse** | Patient, physio-minded | -8% (scale), -15% (recovery) | +5%/week, deload every 3rd week |
+
+Every preset stops training when a large HRV drop comes with a raised resting heart rate, a common sign of
+oncoming illness. A typical flow:
+
+1. *"Sync my Garmin history"*: `garmin_sync_history` (90 days the first time).
+2. *"Use the injury-averse coach"*: `coach_set_preset`.
+3. *"Plan 4 weeks for a 10k, I can train Sunday, Tuesday, Thursday and Friday"*: `coach_generate_plan`.
+4. Each morning, *"Check today's workout"*: `coach_check_in` syncs, compares last night's HRV, resting heart
+   rate, sleep and Body Battery at wake with your baseline, and keeps, scales, swaps or skips the session.
+   The decision and its reason are saved in an adaptation log.
+5. *"Put the plan in my calendar"*: `coach_export_calendar` writes
+   `<HERMES_HOME>/plugin-data/garmin-trainer/calendar/garmin-trainer.ics`. Each session keeps one `UID`, so
+   importing it again updates events instead of duplicating them, and skipped sessions are cancelled.
+
+**Presets are JSON files** (`presets/*.json`) with a persona, a philosophy (intensity split, sessions and hard
+sessions per week, spacing, long session, progression, deloads, recovery) and readiness rules. To make your own,
+put a file in `<HERMES_HOME>/plugin-data/garmin-trainer/presets/`; start from a built-in and change only what
+you need:
+
+```json
+{"extends": "injury-averse", "id": "knee-rehab", "name": "Knee Rehab",
+ "tagline": "Injury-Averse with no hard sessions.",
+ "philosophy": {"hard_sessions_per_week_max": 0}}
+```
+
+Files are validated when loaded; an invalid one is skipped and `coach_set_preset` lists the reason.
+
+Weeks start on Monday; set `week_starts_on` to `sunday` or `saturday` in the plugin settings for another work
+week.
 
 ### Local history
 
@@ -281,6 +326,7 @@ In Desktop **Settings > Plugins > garmin-trainer**, or under `plugins.entries.ga
 | `api_key` | | The Garmin Personal API key. A masked field in Desktop, stored in the profile's `.env` as `GARMIN_PERSONAL_API_KEY`, never in `config.yaml` |
 | `region` | `global` | `china` uses `personal.connectapi.garmin.cn` for Garmin China accounts |
 | `timezone` | `auto` | Which day is "today". A dropdown: `auto` uses the time zone in your Garmin profile, then Hermes' `timezone`, then the server's; or pick an IANA zone such as `Europe/Madrid`. `/garmin status` shows the zone in use and where it came from |
+| `week_starts_on` | `monday` | First day of planned weeks and calendar exports: `monday`, `sunday` or `saturday` |
 | `inject_daily_context` | `false` | See [Daily context](#daily-context-optional) |
 
 ## Privacy, security and limits
@@ -313,7 +359,8 @@ you the link to create a new one. Delete the key in Garmin Connect at any time t
 **What is stored.** Responses are cached in memory for 5 minutes to avoid repeated calls. When you sync history
 (`garmin_sync_history`), daily health metrics and activities' training fields are written, unencrypted, to
 `<HERMES_HOME>/plugin-data/garmin-trainer/trainer.db` (see [Local history](#local-history)); no GPS, profile or
-credential is ever written there. Files downloaded with
+credential is ever written there. `coach_export_calendar` writes your plan to
+`<HERMES_HOME>/plugin-data/garmin-trainer/calendar/garmin-trainer.ics`. Files downloaded with
 `garmin_activity_fit` are saved in `<HERMES_HOME>/plugin-data/garmin-trainer/activity-files/` (50 MB limit per file);
 delete them whenever you like.
 

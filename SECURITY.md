@@ -29,6 +29,10 @@ Never include a real Garmin Personal API key, access token or health data in a r
   `<HERMES_HOME>/plugin-data/garmin-trainer/trainer.db`, readable by anyone who can read the Hermes home. It never
   holds GPS coordinates, profile fields, the API key, the access token or a key fingerprint, and free text is
   scrubbed of credentials before it is written. Delete the file to remove the history.
+- **Plans and the adaptation log.** Goals, constraints, generated plans and the reason for every adjusted session
+  live in the same local database. `coach_export_calendar` writes the plan to
+  `<HERMES_HOME>/plugin-data/garmin-trainer/calendar/garmin-trainer.ics` (session titles, times, zones and the
+  reason a session changed; no credentials). Nothing is sent to a calendar service: you import the file.
 - **Activity files.** `garmin_activity_fit` saves original activity files under
   `<HERMES_HOME>/plugin-data/garmin-trainer/activity-files/`, with a 50 MB limit per file.
 - **The Desktop panel's backend routes** (`/api/plugins/garmin-trainer/`). Read-only, served by Hermes for enabled

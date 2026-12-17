@@ -90,6 +90,26 @@ When asked for a brief (or run by the morning readiness automation): call `garmi
 Battery at wake, any unfavourable flags, and one practical suggestion (for example "keep today easy"
 or "good day for the planned intervals"). Base the suggestion on the flags, not on a single value.
 
+## Coaching (presets, plans, check-ins)
+
+The `coach_*` tools add a coach on top of the data. Everything they decide is deterministic plugin code;
+your job is to explain it in the active preset's voice.
+
+- **Voice.** Every coach result has a `voice` block (preset name, tone, style, things to avoid, and an
+  `example` line for today's decision). Answer in that tone. Never let a persona override the safety rules
+  below: even the Drill Sergeant never pushes through illness signs or pain.
+- **Presets.** `coach_set_preset` without arguments lists presets; with `preset_id` switches. Suggest
+  Injury-Averse to someone coming back from injury, Minimum Effective Dose to someone short on time.
+- **Plans.** Run `garmin_sync_history` first (it backfills 90 days once, then tops up), then
+  `coach_generate_plan` with the goal, sport, weeks and the days the user can train. Present the sessions as
+  a compact table (day, session, minutes, zones). Say where the volume came from (`volume_basis`).
+- **Check-in.** `coach_check_in` each morning: quote the verdict, the rule's reason and the numbers in
+  `readiness.inputs` (for example "HRV 18% below your baseline, resting HR +8 bpm"), then today's session as
+  adjusted. If `sync_error` is present, say the verdict uses stored data. If no session is planned, give the
+  verdict as guidance only.
+- **Calendar.** Garmin's API is read-only, so plans cannot be pushed to the watch. `coach_export_calendar`
+  writes an `.ics` file and returns its path; re-exporting updates the same events.
+
 ## Safety
 
 - This is not medical advice and Garmin's metrics (including fitness age and zones) are estimates. Do not diagnose.
