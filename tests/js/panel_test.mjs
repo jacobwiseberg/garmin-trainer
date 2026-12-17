@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import * as nodeModule from 'node:module'
 import { pathToFileURL } from 'node:url'
 import path from 'node:path'
+import { readFileSync } from 'node:fs'
 
 const here = path.dirname(new URL(import.meta.url).pathname)
 const stubs = {
@@ -266,5 +267,139 @@ sdk.setQueryFor('overview', { state: 'not_configured', message: 'No key' })
 panel = plugin.GarminPanel()
 assert.match(text(panel), /Connect your Garmin account/) // the onboarding route unavailable: the old guidance
 sdk.setQueryFor('overview', null)
+
+// -- mobile: responsive and touch CSS ----------------------------------------------------------
+const source = readFileSync(path.join(here, '..', '..', 'desktop', 'plugin.js'), 'utf8')
+const cssStart = source.indexOf('const CSS = `') + 'const CSS = `'.length
+const css = source.slice(cssStart, source.indexOf('`', cssStart))
+
+// The body of the first block opened by `opener` (brace-matched).
+function block(opener) {
+  const start = css.indexOf(opener)
+  assert.ok(start >= 0, `missing CSS block ${opener}`)
+  let depth = 0
+  for (let i = css.indexOf('{', start); i < css.length; i++) {
+    if (css[i] === '{') depth++
+    else if (css[i] === '}' && --depth === 0) return css.slice(css.indexOf('{', start) + 1, i)
+  }
+  throw new Error(opener)
+}
+// The declarations a block gives `selector` (a selector list containing it).
+function rule(body, selector) {
+  const found = [...body.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => m[1].split(',').map(x => x.trim()).includes(selector))
+  return found.map(m => m[2]).join(';')
+}
+
+// the panel never scrolls sideways; it is a size container so the layout follows its own width
+const root = rule(css, '.gc-root')
+assert.match(root, /overflow-x:hidden/)
+assert.match(root, /container-type:inline-size/)
+assert.match(root, /text-size-adjust:100%/)
+
+// phone width (< 480px of panel): single column everywhere, full-width actions, unindented wizard
+const phone = block('@container (max-width:479.98px)')
+assert.match(rule(phone, '.gc-columns'), /grid-template-columns:minmax\(0,1fr\)/)
+assert.match(rule(phone, '.gc-preset-cards'), /grid-template-columns:minmax\(0,1fr\)/)
+assert.match(rule(phone, '.gc-actions>.gc-button'), /flex:1 1 100%/)
+assert.match(rule(phone, '.gc-coach-head .gc-select'), /width:100%/)
+assert.match(rule(phone, '.gc-wizard-step'), /padding:2px 10px 12px(;|$)/)
+assert.match(rule(phone, '.gc-wizard-summary'), /flex-basis:100%/)
+assert.match(rule(phone, '.gc-stats'), /repeat\(2,minmax\(0,1fr\)\)/)
+assert.match(rule(phone, '.gc-input'), /font-size:16px/)
+assert.match(rule(block('@container (max-width:299.98px)'), '.gc-cards'), /grid-template-columns:minmax\(0,1fr\)/)
+// the two-column layout only starts at a desktop width
+assert.match(rule(block('@container (min-width:900px)'), '.gc-columns'), /1\.2fr/)
+assert.doesNotMatch(css.slice(0, css.indexOf('@container (min-width:900px)')), /\.gc-columns\{[^}]*1\.2fr/)
+
+// touch input: 44px targets for every control, 16px fields (no iOS focus zoom), no double-tap delay
+const touch = block('@media (hover:none),(pointer:coarse)')
+for (const sel of ['.gc-button', '.gc-ask', '.gc-select', '.gc-input', '.gc-preset-card', '.gc-wizard-head', '.gc-link', '.gc-terminal summary', '.gc-week-start label'])
+  assert.match(rule(touch, sel), /min-height:44px/, sel)
+assert.match(rule(touch, '.gc-icon-button'), /width:44px;height:44px/)
+assert.match(rule(touch, '.gc-input'), /font-size:16px/)
+assert.match(rule(touch, '.gc-select'), /font-size:16px/)
+assert.match(touch, /touch-action:manipulation/)
+
+// no fixed width that could push past a 360px screen, and nothing sized to its content without a cap
+for (const m of css.matchAll(/(?<![-\w(])(?:min-)?width:(\d+)px/g)) assert.ok(Number(m[1]) < 300, m[0])
+assert.doesNotMatch(css, /width:max-content/)
+assert.match(rule(css, '.gc-path-code'), /overflow-x:auto/) // a long host path scrolls inside its own box
+
+// the key field on a phone keyboard: masked, no autofill, autocorrect, capitalisation or spellcheck
+react.setStateOverride([''])
+const keyInput = find(plugin.KeyStep({ ob: ob() }), n => n.type === 'input' && n.props.id === 'gc-key-input')[0].props
+assert.equal(keyInput.type, 'password')
+assert.equal(keyInput.inputMode, 'text')
+assert.equal(keyInput.autoComplete, 'off')
+assert.equal(keyInput.autoCapitalize, 'off')
+assert.equal(keyInput.autoCorrect, 'off')
+assert.equal(keyInput.spellCheck, false)
+assert.equal(keyInput.enterKeyHint, 'done')
+assert.equal(keyInput.value, '')
+
+// -- mobile: calendar export fallbacks ------------------------------------------------------------
+const ICS = 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n'
+const HOST_PATH = '/home/u/.hermes/plugin-data/garmin-trainer/calendar/garmin-trainer.ics'
+function useOs(os) {
+  plugin.default.register({
+    registerMany: () => {},
+    onEvent: () => {},
+    onDispose: () => {},
+    os,
+    rest: async () => ({ state: 'ok', path: HOST_PATH, events: 5, range: 'x', cancelled: 0, ics: ICS })
+  })
+}
+const clicks = []
+function fakeDom() {
+  globalThis.document = {
+    body: { appendChild: () => {} },
+    createElement: tag => {
+      const el = { tag, style: {}, click() { clicks.push({ href: this.href, download: this.download }) }, remove() {} }
+      return el
+    }
+  }
+  const blobs = []
+  globalThis.URL.createObjectURL = blob => (blobs.push(blob), 'blob:gc-1')
+  globalThis.URL.revokeObjectURL = () => {}
+  return blobs
+}
+const realCreate = globalThis.URL.createObjectURL
+
+// Desktop: revealed on the host
+useOs({ revealPath: async () => true, writeClipboard: async () => true })
+let out = await plugin.exportCalendar()
+assert.equal(out.how, 'revealed')
+
+// phone / browser: no reveal -> a local download of the .ics, no host path shown
+const blobs = fakeDom()
+const realTimeout = globalThis.setTimeout
+const revokeTimers = []
+globalThis.setTimeout = (fn, ms) => (revokeTimers.push(ms), 0) // the blob URL's later revoke; not awaited here
+useOs({ revealPath: async () => false, writeClipboard: async () => true })
+out = await plugin.exportCalendar()
+globalThis.setTimeout = realTimeout
+assert.deepEqual(revokeTimers, [60000])
+assert.equal(out.how, 'downloaded')
+assert.match(out.message, /^Downloaded 5 sessions as garmin-trainer\.ics\./)
+assert.equal(out.path, null)
+assert.deepEqual(clicks.at(-1), { href: 'blob:gc-1', download: 'garmin-trainer.ics' })
+assert.equal(blobs[0].type, 'text/calendar;charset=utf-8')
+assert.equal(await blobs[0].text(), ICS)
+
+// no download possible (no DOM) -> copy the path; a host without the bridge at all -> show it
+delete globalThis.document
+useOs({ revealPath: async () => false, writeClipboard: async () => true })
+out = await plugin.exportCalendar()
+assert.equal(out.how, 'copied')
+assert.equal(out.path, HOST_PATH)
+useOs({})
+out = await plugin.exportCalendar()
+assert.equal(out.how, 'shown')
+// a throwing bridge is a fallback, not a crash
+useOs({ revealPath: async () => { throw new Error('no bridge') }, writeClipboard: async () => { throw new Error('denied') } })
+out = await plugin.exportCalendar()
+assert.equal(out.how, 'shown')
+globalThis.URL.createObjectURL = realCreate
+assert.equal(plugin.downloadCalendar(''), false)
 
 console.log('desktop panel checks passed')

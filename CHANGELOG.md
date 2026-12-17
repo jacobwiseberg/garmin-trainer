@@ -6,6 +6,24 @@ All notable changes to the `garmin-trainer` plugin are documented here. The form
 
 ## [Unreleased]
 
+### Changed
+
+- The Desktop panel is first-class on phones (Hermes Mobile, the Webapp in a phone browser; 360-430px):
+  - Below 480px of panel width everything is one column. Actions, the preset dropdown and form buttons go full
+    width, the wizard's step bodies lose their indent and step summaries wrap onto their own line, and the stats
+    grid drops to two columns. Below 300px the metric cards stack too.
+  - The panel never scrolls sideways (`overflow-x: hidden`, no fixed widths over 300px). A long host path
+    scrolls inside its own box.
+  - On touch devices (Hermes' own `(hover: none), (pointer: coarse)` query) every control is at least 44px tall
+    and fields use 16px text, so iOS does not zoom on focus. Mouse-driven narrow Desktop panes keep compact
+    controls.
+  - The write-only key field adds `inputMode="text"`, `autoCapitalize`/`autoCorrect="off"` and
+    `enterKeyHint="done"`, on top of `type="password"`, `autoComplete="off"` and `spellCheck={false}`.
+- **Export calendar** works where the host's file path means nothing. `/coach/calendar` also returns the
+  `.ics` text (up to 512 kB), and when Desktop cannot reveal the file the panel saves it on the device through
+  a local Blob link, so opening it offers "Add to Calendar". After that it falls back to copying the path,
+  then to showing it. The outcome appears inline under the buttons as well as in a toast.
+
 ## [0.3.0] - 2026-12-17
 
 Guided onboarding walkthrough and secure key setup.

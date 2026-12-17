@@ -77,3 +77,16 @@ def test_panel_never_touches_other_credentials():
     assert routes == {"/coach", "/coach/preset", "/coach/check-in", "/coach/calendar", "/onboarding",
                       "/onboarding/key", "/onboarding/verify", "/onboarding/preset", "/onboarding/profile",
                       "/onboarding/sync", "/onboarding/skip"}  # literal paths; the overview path is a variable
+
+
+def test_dom_access_is_confined_to_the_calendar_download():
+    """The panel renders through React; the only direct DOM use is the local .ics download link, and it
+    never writes markup."""
+    code = _code_only(PLUGIN_JS.read_text(encoding="utf-8"))
+    download = _function(code, "downloadCalendar")
+    rest = code.replace(download, "")
+    for api in (r"\bdocument\b", r"createObjectURL", r"\bnew Blob\(", r"\bwindow\."):
+        assert not re.search(api, rest), api
+    assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML", code)
+    assert "text/calendar" in download and "rel = 'noopener'" in download
+

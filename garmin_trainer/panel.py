@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 from datetime import date, datetime, timedelta
 from functools import wraps
+from pathlib import Path
 from statistics import mean
 from typing import Any, Callable, Optional
 
@@ -480,6 +481,9 @@ def coach_check_in(rt: Runtime, *, recheck: bool = False) -> dict:
     return _envelope("ok", **_verdict_view(coach.check_in(rt, store, catalog, recheck=recheck)))
 
 
+MAX_ICS_CHARS = 512_000  # 12 weeks of daily sessions is ~40 kB
+
+
 @guarded
 def coach_export_calendar(rt: Runtime, weeks: Any = 4) -> dict:
     from . import coach
@@ -489,8 +493,10 @@ def coach_export_calendar(rt: Runtime, weeks: Any = 4) -> dict:
     except (TypeError, ValueError):
         raise ValueError("weeks must be from 1 to 12") from None
     result = coach.export_calendar(rt, store, weeks=weeks)
+    # The file's text too, so a phone or browser (where the host path means nothing) can save it locally.
+    text = Path(result["path"]).read_text(encoding="utf-8")
     return _envelope("ok", path=result["path"], events=result["events"], range=result["range"],
-                     cancelled=result["cancelled"])
+                     cancelled=result["cancelled"], ics=text if len(text) <= MAX_ICS_CHARS else None)
 
 
 # -- onboarding walkthrough -----------------------------------------------------------------------

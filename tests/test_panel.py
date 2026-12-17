@@ -335,7 +335,7 @@ def _plan_today(api):
                                                          duration_min=40)])
 
 
-def test_coach_routes(coach_api, tmp_path):
+def test_coach_routes(coach_api, tmp_path, monkeypatch):
     empty = coach_api.coach()
     assert empty["state"] == "ok" and empty["active"]["id"] == "physiologist"
     assert len(empty["presets"]) == 4 and empty["week"]["sessions"] == [] and empty["today_sessions"] == []
@@ -368,6 +368,13 @@ def test_coach_routes(coach_api, tmp_path):
     assert exported["state"] == "ok" and exported["events"] == 2 and exported["cancelled"] == 0
     assert exported["path"] == str(tmp_path / "calendar" / "garmin-trainer.ics")
     assert "Status: swapped" in (tmp_path / "calendar" / "garmin-trainer.ics").read_text()
+    # the file's text too, for a phone or browser to save locally (the host path means nothing there)
+    assert exported["ics"] == (tmp_path / "calendar" / "garmin-trainer.ics").read_text(encoding="utf-8")
+    assert exported["ics"].startswith("BEGIN:VCALENDAR")
+    import importlib
+    panel_mod = importlib.import_module(coach_api._PACKAGE_NAME + ".panel")
+    monkeypatch.setattr(panel_mod, "MAX_ICS_CHARS", 10)
+    assert coach_api.coach_calendar({"weeks": 2})["ics"] is None  # too large: path only
     assert coach_api.coach_calendar({"weeks": "many"})["state"] == "error"
     assert coach_api.coach_calendar({"weeks": 40})["state"] == "error"
 

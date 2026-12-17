@@ -315,6 +315,9 @@ one look at today's readiness next to your chat.
   the change since the previous estimate. Hidden when Garmin has none for the account.
 - **Last activity:** name and type ("Strength training"), when ("Yesterday, 13:05"), distance, time, pace or speed,
   average heart rate, training load.
+- **On a phone** (Hermes Mobile or the Webapp in a mobile browser) the panel is a single column with 44px touch
+  targets, and **Export calendar** downloads the `.ics` to the phone instead of pointing at a file on the
+  Hermes computer.
 - **Setup walkthrough:** on first use (no key, or setup unfinished) a *Set up your coach* card opens with four
   steps: how to create the Garmin key, with a write-only field that saves it to Hermes' credential store and a
   **Test connection** button (a read-only call); coach preset cards; goal, training days and the first day of your

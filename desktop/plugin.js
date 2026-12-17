@@ -459,32 +459,86 @@ function WeekPlan({ week, today }) {
   })
 }
 
-async function exportCalendar() {
+const CALENDAR_FILE = 'garmin-trainer.ics'
+
+// Save the calendar on this device: a local Blob link, no network. On a phone or in a browser this is
+// the useful path (opening the file offers "Add to Calendar"); the host's file path means nothing there.
+export function downloadCalendar(text, filename = CALENDAR_FILE) {
   try {
-    const result = await rest('/coach/calendar', { method: 'POST', body: { weeks: 4 } })
-    if (result?.state !== 'ok') {
-      host.notify({ kind: 'warning', message: result?.message || 'Could not export the calendar.' })
-      return
-    }
-    const revealed = await pluginCtx?.os?.revealPath?.(result.path)
-    if (revealed) {
-      host.notify({ kind: 'success', message: `Exported ${result.events} sessions. Import the .ics into your calendar.` })
-      return
-    }
-    const copied = await pluginCtx?.os?.writeClipboard?.(result.path)
-    host.notify({
-      kind: 'info',
-      message: `Exported ${result.events} sessions to ${result.path}${copied ? ' (path copied)' : ''}.`
-    })
-  } catch (error) {
-    host.notify({ kind: 'warning', message: String(error.message || error) })
+    const doc = globalThis.document
+    const urls = globalThis.URL
+    if (!text || !doc?.createElement || typeof urls?.createObjectURL !== 'function' || typeof Blob !== 'function')
+      return false
+    const href = urls.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }))
+    const link = doc.createElement('a')
+    link.href = href
+    link.download = filename
+    link.rel = 'noopener'
+    link.style.display = 'none'
+    doc.body?.appendChild(link)
+    link.click()
+    link.remove?.()
+    setTimeout(() => urls.revokeObjectURL?.(href), 60 * 1000)
+    return true
+  } catch {
+    return false
   }
+}
+
+// Reveal the file on the host (Desktop), else download it on this device, else copy its path, else show it.
+// Returns the outcome so the panel can show it inline as well as in a toast.
+export async function exportCalendar() {
+  let result
+  try {
+    result = await rest('/coach/calendar', { method: 'POST', body: { weeks: 4 } })
+  } catch (error) {
+    return finishExport('warning', String(error.message || error))
+  }
+  if (result?.state !== 'ok') return finishExport('warning', result?.message || 'Could not export the calendar.')
+  const sessions = `${result.events} session${result.events === 1 ? '' : 's'}`
+  let revealed = false
+  try {
+    revealed = Boolean(await pluginCtx?.os?.revealPath?.(result.path))
+  } catch {
+    revealed = false
+  }
+  if (revealed) return finishExport('success', `Exported ${sessions}. Import the .ics into your calendar.`, 'revealed')
+  if (downloadCalendar(result.ics))
+    return finishExport('success', `Downloaded ${sessions} as ${CALENDAR_FILE}. Open it to add them to your calendar.`, 'downloaded')
+  let copied = false
+  try {
+    copied = Boolean(await pluginCtx?.os?.writeClipboard?.(result.path))
+  } catch {
+    copied = false
+  }
+  if (copied) return finishExport('info', `Exported ${sessions}. The file’s path on the Hermes computer is copied.`, 'copied', result.path)
+  return finishExport('info', `Exported ${sessions} to this file on the Hermes computer:`, 'shown', result.path)
+}
+
+function finishExport(kind, message, how = 'failed', path = null) {
+  host.notify({ kind, message: path && how === 'shown' ? `${message} ${path}` : message })
+  return { kind, message, how, path }
+}
+
+function ExportStatus({ status }) {
+  if (!status) return null
+  return jsxs('div', {
+    className: 'gc-export-status',
+    role: 'status',
+    'data-how': status.how,
+    children: [
+      jsx('p', { className: status.kind === 'warning' ? 'gc-fineprint gc-error' : 'gc-fineprint', children: status.message }),
+      status.path && jsx('code', { className: 'gc-path-code', children: status.path })
+    ]
+  })
 }
 
 export function CoachSection() {
   const { data: coach, error } = useCoach()
   const [checking, setChecking] = useState(false)
   const [result, setResult] = useState(null)
+  const [exported, setExported] = useState(null)
+  const [exporting, setExporting] = useState(false)
   if (error || !coach) return null
   if (coach.state !== 'ok')
     return jsx('section', {
@@ -533,9 +587,23 @@ export function CoachSection() {
               checking ? 'Checking…' : 'Check today’s workout']
           }),
           (coach.week?.sessions || []).length > 0 &&
-            jsx('button', { type: 'button', className: 'gc-button', onClick: exportCalendar, children: 'Export calendar (.ics)' })
+            jsx('button', {
+              type: 'button',
+              className: 'gc-button',
+              disabled: exporting,
+              onClick: async () => {
+                setExporting(true)
+                try {
+                  setExported(await exportCalendar())
+                } finally {
+                  setExporting(false)
+                }
+              },
+              children: exporting ? 'Exporting…' : 'Export calendar (.ics)'
+            })
         ]
       }),
+      jsx(ExportStatus, { status: exported }),
       jsx(CheckInResult, { result }),
       last &&
         jsx('p', {
@@ -1025,8 +1093,12 @@ export function KeyStep({ ob }) {
             value: keyText,
             onChange: e => setKeyText(e.target.value),
             placeholder: 'Paste your Personal API key',
+            inputMode: 'text',
             autoComplete: 'off',
+            autoCapitalize: 'off',
+            autoCorrect: 'off',
             spellCheck: false,
+            enterKeyHint: 'done',
             'data-1p-ignore': 'true',
             'data-lpignore': 'true',
             disabled: busy
@@ -1122,7 +1194,15 @@ export function ProfileStep({ ob }) {
       jsxs('label', {
         children: [
           jsx('span', { children: 'Primary goal' }),
-          jsx('input', { className: 'gc-input', type: 'text', value: goal, maxLength: 200, placeholder: 'e.g. Run a 10k in March', onChange: e => setGoal(e.target.value) })
+          jsx('input', {
+            className: 'gc-input',
+            type: 'text',
+            value: goal,
+            maxLength: 200,
+            placeholder: 'e.g. Run a 10k in March',
+            enterKeyHint: 'done',
+            onChange: e => setGoal(e.target.value)
+          })
         ]
       }),
       jsxs('label', {
@@ -1409,7 +1489,7 @@ export function GarminPanel() {
 
 const CSS = `
 .gc-root{--gc-good:var(--ui-green,var(--ui-accent));--gc-bad:var(--ui-red,currentColor);--gc-warn:var(--ui-yellow,var(--ui-text-secondary));--gc-line:var(--ui-stroke-secondary);--gc-soft:var(--ui-stroke-tertiary,var(--ui-stroke-secondary));
-  height:100%;min-height:0;overflow:auto;container-type:inline-size;color:var(--ui-text-primary,var(--foreground));font-size:13px;line-height:1.45}
+  height:100%;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-text-size-adjust:100%;text-size-adjust:100%;container-type:inline-size;color:var(--ui-text-primary,var(--foreground));font-size:13px;line-height:1.45}
 .gc-root *{box-sizing:border-box}
 .gc-root :focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px;border-radius:6px}
 .gc-root h1,.gc-root h2,.gc-root h3,.gc-root p{margin:0}
@@ -1453,7 +1533,7 @@ const CSS = `
 .gc-ask:hover{filter:brightness(1.08)}
 .gc-ask:disabled{cursor:progress;opacity:.75}
 
-.gc-coach-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.gc-coach-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .gc-select{max-width:62%;padding:3px 6px;border:1px solid var(--gc-line);border-radius:7px;font:inherit;font-size:12px;color:inherit;background:transparent}
 .gc-week{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
 .gc-week li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--gc-soft);border-radius:8px}
@@ -1470,7 +1550,7 @@ const CSS = `
 .gc-verdict[data-tone=good]{--gc-tone:var(--gc-good)}
 .gc-verdict[data-tone=warn]{--gc-tone:var(--gc-warn)}
 .gc-verdict[data-tone=bad]{--gc-tone:var(--gc-bad)}
-.gc-verdict-head{display:flex;align-items:baseline;gap:8px}
+.gc-verdict-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
 .gc-verdict-inputs,.gc-verdict-session{font-size:12px;color:var(--ui-text-secondary)}
 .gc-wizard{padding:12px;border:1px solid color-mix(in srgb,var(--ui-accent) 35%,transparent);border-radius:12px;background:color-mix(in srgb,var(--ui-accent) 5%,transparent)}
 .gc-wizard-steps{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
@@ -1482,7 +1562,8 @@ const CSS = `
 .gc-wizard-title{font-weight:500}
 .gc-wizard-summary{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--ui-text-tertiary)}
 .gc-wizard-step{display:flex;flex-direction:column;gap:10px;padding:2px 12px 12px 38px}
-.gc-key-form{display:flex;gap:8px}
+.gc-key-form{display:flex;flex-wrap:wrap;gap:8px}
+.gc-key-form .gc-input{flex:1 1 180px}
 .gc-input{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--gc-line);border-radius:8px;font:inherit;color:inherit;background:transparent}
 .gc-preset-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .gc-preset-card{display:flex;flex-direction:column;gap:3px;padding:9px 10px;border:1px solid var(--gc-line);border-radius:9px;font:inherit;text-align:left;cursor:pointer;color:inherit;background:transparent}
@@ -1526,7 +1607,7 @@ const CSS = `
 .gc-stat dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 .gc-footer{display:flex;flex-direction:column;gap:6px;padding-top:12px;border-top:1px dashed var(--gc-soft);font-size:11px;color:var(--ui-text-quaternary,var(--ui-text-tertiary))}
-.gc-expiry{display:flex;align-items:center;gap:6px;color:var(--gc-warn);font-size:12px}
+.gc-expiry{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--gc-warn);font-size:12px}
 .gc-link{border:0;padding:0;background:none;font:inherit;color:var(--ui-accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .gc-more{align-self:flex-start;font-size:12px}
 .gc-fineprint{font-size:11.5px;color:var(--ui-text-tertiary);overflow-wrap:anywhere}
@@ -1547,8 +1628,10 @@ const CSS = `
 .gc-command{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border:1px solid var(--gc-line);border-radius:8px;background:var(--ui-inline-code-background,transparent)}
 .gc-command code{flex:1;min-width:0;font-family:var(--font-mono,ui-monospace,monospace);font-size:11.5px;overflow-wrap:anywhere}
 .gc-path{margin-top:6px}
+.gc-export-status{display:flex;flex-direction:column;gap:4px;min-width:0}
+.gc-path-code{display:block;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;padding:6px 8px;border-radius:6px;font-family:var(--font-mono,ui-monospace,monospace);font-size:11.5px;white-space:nowrap;background:var(--ui-inline-code-background,transparent);user-select:all;-webkit-user-select:all}
 .gc-terminal{margin-top:8px}
-.gc-terminal summary{cursor:pointer;width:max-content;font-size:11.5px;color:var(--ui-text-tertiary)}
+.gc-terminal summary{cursor:pointer;max-width:100%;font-size:11.5px;color:var(--ui-text-tertiary)}
 .gc-terminal summary:hover{color:var(--ui-text-secondary)}
 .gc-terminal[open] summary{margin-bottom:6px}
 .gc-terminal .gc-fineprint{margin-bottom:6px}
@@ -1556,6 +1639,41 @@ const CSS = `
 .gc-skeleton{min-height:104px;border-color:transparent;background:var(--ui-bg-quaternary,var(--ui-control-hover-background));animation:gc-pulse 1.4s ease-in-out infinite}
 .gc-skeleton-wide{min-height:36px;border-radius:9px}
 @keyframes gc-pulse{50%{opacity:.55}}
+
+/* Phone-width panel (Hermes' compact class is < 640px; phones are 360-430px): one column, full-width
+   controls, no indented wizard bodies. Nothing may widen the panel past its frame. */
+@container (max-width:479.98px){
+  .gc-body{padding:12px 12px 16px;gap:14px}
+  .gc-header{padding:12px 12px 10px}
+  .gc-columns,.gc-preset-cards{grid-template-columns:minmax(0,1fr)}
+  .gc-coach-head .gc-preset{flex:1 1 100%}
+  .gc-coach-head .gc-select{width:100%;max-width:none}
+  .gc-actions>.gc-button{flex:1 1 100%;justify-content:center}
+  .gc-week li{grid-template-columns:44px minmax(0,1fr) auto;gap:6px;padding:8px}
+  .gc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gc-wizard{padding:10px}
+  .gc-wizard-head{flex-wrap:wrap;row-gap:2px}
+  .gc-wizard-summary{flex-basis:100%;margin-left:28px;white-space:normal}
+  .gc-wizard-step{padding:2px 10px 12px}
+  .gc-key-form>.gc-button,.gc-profile-form>.gc-button{flex:1 1 100%;justify-content:center;align-self:stretch}
+  .gc-input,.gc-select{font-size:16px}
+}
+@container (max-width:299.98px){
+  .gc-cards,.gc-stats{grid-template-columns:minmax(0,1fr)}
+}
+/* Touch input (Hermes' own query): 44px tap targets, 16px fields so iOS does not zoom on focus, and no
+   double-tap zoom delay on controls. */
+@media (hover:none),(pointer:coarse){
+  .gc-button,.gc-ask,.gc-select,.gc-input,.gc-preset-card,.gc-wizard-head{min-height:44px}
+  .gc-icon-button{width:44px;height:44px}
+  .gc-link{display:inline-flex;align-items:center;min-height:44px}
+  .gc-terminal summary{display:flex;align-items:center;min-height:44px}
+  .gc-week-start label{min-height:44px}
+  .gc-week-start input{width:20px;height:20px}
+  .gc-input,.gc-select{font-size:16px}
+  .gc-actions,.gc-key-form{gap:10px}
+  .gc-root button,.gc-root select,.gc-root input,.gc-root summary{touch-action:manipulation}
+}
 
 @container (min-width:560px){
   .gc-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
