@@ -68,4 +68,13 @@ def register(ctx) -> None:
         skills=("garmin-trainer:garmin",),
         tags=("daily", "health", "garmin"),
     )
-    ctx.on_unload(RUNTIME.close)
+    ctx.on_unload(_unload)
+
+
+def _unload() -> None:
+    from .runtime import RUNTIME
+    from .storage import close_all
+    try:
+        close_all()
+    finally:
+        RUNTIME.close()

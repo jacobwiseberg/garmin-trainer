@@ -6,6 +6,14 @@ All notable changes to the `garmin-trainer` plugin are documented here. The form
 
 ## [Unreleased]
 
+### Added
+
+- Local SQLite storage (`garmin_trainer/storage.py`) at `<HERMES_HOME>/plugin-data/garmin-trainer/trainer.db`,
+  opened through Hermes' `plugin_db` on first use: daily metrics, activities (training fields only, no GPS
+  or owner fields), baselines, goals and constraints, weekly plans and sessions, and an adaptation log, with
+  numbered migrations. It never stores the API key, an access token or a key fingerprint, and free text is
+  scrubbed of credentials before it is written. No tool writes to it yet.
+
 ### Changed
 
 - Forked from [adrianlaborda/hermes-garmin](https://github.com/adrianlaborda/hermes-garmin) and renamed to
