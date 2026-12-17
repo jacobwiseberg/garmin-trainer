@@ -33,8 +33,11 @@ def voice(preset: Preset, action: Optional[str] = None) -> dict:
     return out
 
 
-def week_starts_on(rt: Any) -> str:
-    value = str(rt.setting("week_starts_on", "monday") or "monday").strip().lower()
+def week_starts_on(rt: Any, store: Optional[Store] = None) -> str:
+    """The coach's first day of the week: the choice saved in onboarding (a constraint in the local
+    database), else the ``week_starts_on`` plugin setting, else Monday."""
+    chosen = store.constraints().get("week_starts_on") if store is not None else None
+    value = str(chosen or rt.setting("week_starts_on", "monday") or "monday").strip().lower()
     return value if value in WEEK_STARTS else "monday"
 
 
@@ -98,7 +101,7 @@ def generate_plan(rt: Any, store: Store, catalog: Catalog, args: dict, *, today:
     max_session = _int(args, "max_session_min") or saved.get("max_session_min")
     start_time = args.get("start_time") or saved.get("start_time")
     start = (parse_day(args["start_date"], today) if args.get("start_date")
-             else planner.default_start(today, week_starts_on(rt)))
+             else planner.default_start(today, week_starts_on(rt, store)))
     req = planner.PlanRequest(
         start=start, weeks=_int(args, "weeks") or 1, days_per_week=_int(args, "days_per_week"),
         sport=str(args.get("sport") or saved.get("sport") or "running").strip().lower(),
@@ -225,7 +228,7 @@ def _calendar(rt: Any, store: Store, weeks: int, today: Optional[date], now: Opt
     if isinstance(weeks, bool) or not isinstance(weeks, int) or not 1 <= weeks <= 12:
         raise ValueError("weeks must be from 1 to 12")
     today = today or rt.today()
-    start = week_start_of(today, week_starts_on(rt))
+    start = week_start_of(today, week_starts_on(rt, store))
     end = start + timedelta(days=7 * weeks - 1)
     sessions = store.sessions_between(start, end)
     reasons = {}

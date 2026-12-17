@@ -6,6 +6,27 @@ All notable changes to the `garmin-trainer` plugin are documented here. The form
 
 ## [Unreleased]
 
+### Added
+
+- Onboarding state machine (`garmin_trainer/onboarding.py`): four steps (`api_key`, `preset`, `profile`,
+  `initial_sync`) derived from facts, so a step done through any surface counts, with the position mirrored in
+  the local `kv` table (`onboarding_step`, `onboarding_complete`, `onboarding_skipped`). The key step needs a
+  live read-only probe (token exchange plus one settings read); only `key_verified_at` and the key's own
+  expiry are stored, never the key or anything derived from it. A new key (different expiry) asks for
+  verification again; an expired one reopens the step without restarting a completed walkthrough. The profile
+  step saves a primary goal, days per week, first day of the week, available days and free-text constraints,
+  validated before any write.
+- `garmin_trainer/keystore.py`: saves the key through Hermes' public secret port
+  (`hermes_secret_port`, the profile's `local` store), the same place `hermes plugins config` and Desktop's
+  plugin settings write. Errors are replaced with fixed messages that never contain the value; there is no
+  fallback file.
+- `Store.clear_value`.
+
+### Changed
+
+- The coach's first day of the week now comes from the onboarding profile when one is saved, then the
+  `week_starts_on` plugin setting, then Monday.
+
 ## [0.2.0] - 2026-12-17
 
 First release of `garmin-trainer`: the coaching layer on top of the data plugin.

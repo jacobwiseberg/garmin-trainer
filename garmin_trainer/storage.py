@@ -522,6 +522,11 @@ class Store:
                          "DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at",
                          (str(key), self._json(value), self._now()))
 
+    def clear_value(self, key: str) -> bool:
+        """Remove ``key``; True when it was there."""
+        with self._tx() as conn:
+            return conn.execute("DELETE FROM kv WHERE key = ?", (str(key),)).rowcount == 1
+
     def value(self, key: str, default: Any = None) -> Any:
         rows = self._query("SELECT value_json FROM kv WHERE key = ?", (str(key),))
         return json.loads(rows[0]["value_json"]) if rows else default

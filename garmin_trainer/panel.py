@@ -449,7 +449,7 @@ def coach_overview(rt: Runtime) -> dict:
     store, catalog = _coach_ctx()
     today = rt.today()
     preset, note = presets.active(store, catalog)
-    week = coach.week_view(store, coach.week_start_of(today, coach.week_starts_on(rt)))
+    week = coach.week_view(store, coach.week_start_of(today, coach.week_starts_on(rt, store)))
     last = store.adaptations(limit=1)
     out = _envelope("ok", today=today.isoformat(), active=preset.summary(), presets=catalog.listing(),
                     philosophy=preset.philosophy["summary"], week=week,

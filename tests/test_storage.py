@@ -192,6 +192,8 @@ def test_goals_and_constraints(store):
     assert store.value("active_preset", "physiologist") == "physiologist"
     store.set_value("active_preset", "drill-sergeant")
     assert store.value("active_preset") == "drill-sergeant"
+    assert store.clear_value("active_preset") is True and store.clear_value("active_preset") is False
+    assert store.value("active_preset", "physiologist") == "physiologist"
 
 
 # -- plans ----------------------------------------------------------------------------------------
