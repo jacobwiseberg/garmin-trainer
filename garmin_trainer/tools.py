@@ -12,6 +12,7 @@ from . import endpoints, reports, summaries, training
 from .client import ApiError, GarminError
 from .dates import ArgError, parse_day, resolve_range
 from .runtime import RUNTIME
+from .storage import StorageError
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ def _tool(fn: Callable[[dict], dict]) -> Callable[..., str]:
     def handler(args: dict | None = None, **_kwargs: Any) -> str:
         try:
             result = fn(dict(args or {}))
-        except (ArgError, GarminError) as exc:
+        except (ArgError, GarminError, StorageError) as exc:
             result = {"error": str(exc)}
         except (TypeError, ValueError) as exc:
             result = {"error": f"Invalid argument: {exc}"}
@@ -278,6 +279,23 @@ def fitness_age(args: dict) -> dict:
 
 # -- registration table ---------------------------------------------------------------------------
 
+
+@_tool
+def sync_history(args: dict) -> dict:
+    """Copy Garmin history into the local trainer database and refresh baselines."""
+    from . import storage, sync
+    days = args.get("days")
+    if days is not None and (isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= sync.MAX_SYNC_DAYS):
+        raise ValueError(f"days must be an integer from 1 to {sync.MAX_SYNC_DAYS}")
+    store = storage.open_store()
+    if args.get("status_only"):
+        return sync.status(store)
+    result = sync.sync(RUNTIME.client(), store, RUNTIME.today(), days=days,
+                       baselines=args.get("baselines", True) is not False, utc_to=RUNTIME.tz())
+    result["stored_in"] = "<HERMES_HOME>/plugin-data/garmin-trainer/trainer.db (local, unencrypted)"
+    return result
+
+
 TOOLS: tuple[tuple[str, dict, Callable[..., str], str], ...] = (
     ("garmin_today", _schema(
         "garmin_today",
@@ -388,4 +406,16 @@ TOOLS: tuple[tuple[str, dict, Callable[..., str], str], ...] = (
         "age', 'how fit am I for my age' or what would improve it.",
         {"date": {**_DATE, "description": "The latest fitness age as of this day (YYYY-MM-DD). Default today."},
          "raw": _RAW}), fitness_age, "🎯"),
+    ("garmin_sync_history", _schema(
+        "garmin_sync_history",
+        "Copy the user's Garmin history (daily sleep, HRV and status, resting heart rate, Body Battery, stress, "
+        "steps, intensity minutes and activities' training fields) into the plugin's local database and refresh "
+        "28-day baselines. The first run backfills 90 days; later runs fetch only the days since the last sync. "
+        "Use before planning or check-ins, or when the user asks to sync or back up their history. "
+        "status_only reports what is stored without contacting Garmin.",
+        {"days": {"type": "integer", "minimum": 1, "maximum": 365,
+                  "description": "Fetch this many days ending today instead of the automatic window."},
+         "baselines": {"type": "boolean", "description": "Recompute baselines after syncing (default true)."},
+         "status_only": {"type": "boolean", "description": "Only report what the local history holds."}}),
+     sync_history, "💾"),
 )

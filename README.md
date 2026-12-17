@@ -93,7 +93,7 @@ Then just ask:
 
 ## What Hermes gets
 
-All tools are read-only. Dates are your local calendar days and default to today.
+All tools are read-only against Garmin. Dates are your local calendar days and default to today.
 
 | Tool | What it returns |
 |---|---|
@@ -111,10 +111,26 @@ All tools are read-only. Dates are your local calendar days and default to today
 | `garmin_trends` | Baselines and flags for HRV, resting HR, sleep, sleep score, stress, Body Battery, steps and intensity minutes |
 | `garmin_training_load` | Time in heart-rate zones 1-5 over the last N days (7 by default) against your weekly average of the 4 weeks before, easy/moderate/hard shares, time per activity type, intensity minutes vs the weekly goal, and flags |
 | `garmin_fitness_age` | Garmin's fitness age vs your age, previous and achievable fitness age, and its inputs (vigorous days and minutes per week, resting HR, BMI or body fat) against Garmin's targets, most effective first |
+| `garmin_sync_history` | Copies your daily metrics and activities' training fields into a local database and refreshes 28-day baselines (see [Local history](#local-history)); `status_only` reports what is stored |
 
 Responses are compact summaries made for a model to read: units in the field names (`_bpm`, `_km`, `_ms`),
 durations as `h:mm`, local times, and no GPS coordinates, profile or social fields. Every data tool takes
 `raw: true` when Hermes needs Garmin's full payload.
+
+### Local history
+
+`garmin_sync_history` copies your Garmin history into a SQLite database in your profile,
+`<HERMES_HOME>/plugin-data/garmin-trainer/trainer.db`, so the coaching features can work from months of data
+without asking Garmin again. The first sync backfills 90 days (up to 365 with `days`); later syncs fetch from
+three days before the newest stored day, so they are small and can run as often as you like. Each sync then
+recomputes 28-day baselines from the stored days with the same arithmetic as `garmin_trends`.
+
+What is stored, per day: sleep duration and score, overnight HRV, its 7-day average and Garmin's HRV status,
+resting heart rate, Body Battery (high, low, at wake for the day of the sync), average stress, steps and
+intensity minutes. Per activity: id, start time, type, name, duration, distance, average and max heart rate,
+training load and effect, and seconds in heart-rate zones 1-5. Never stored: GPS coordinates, your name or
+profile, and any credential (the API key, the access token or anything derived from them). The database is
+**not encrypted**: anyone who can read your Hermes home can read it. Delete the file to remove the history.
 
 ### Trends
 
@@ -294,7 +310,10 @@ files. The plugin exchanges it for a 24-hour access token that stays in memory a
 it expires. Neither is logged or written to disk, and error messages are scrubbed of both. A rejected key gives
 you the link to create a new one. Delete the key in Garmin Connect at any time to revoke all access.
 
-**What is stored.** Responses are cached in memory for 5 minutes to avoid repeated calls. Files downloaded with
+**What is stored.** Responses are cached in memory for 5 minutes to avoid repeated calls. When you sync history
+(`garmin_sync_history`), daily health metrics and activities' training fields are written, unencrypted, to
+`<HERMES_HOME>/plugin-data/garmin-trainer/trainer.db` (see [Local history](#local-history)); no GPS, profile or
+credential is ever written there. Files downloaded with
 `garmin_activity_fit` are saved in `<HERMES_HOME>/plugin-data/garmin-trainer/activity-files/` (50 MB limit per file);
 delete them whenever you like.
 

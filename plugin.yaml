@@ -36,6 +36,7 @@ provides_tools:
   - garmin_trends
   - garmin_training_load
   - garmin_fitness_age
+  - garmin_sync_history
 provides_hooks:
   - pre_llm_call
 config_schema:

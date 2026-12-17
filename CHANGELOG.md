@@ -12,7 +12,7 @@ All notable changes to the `garmin-trainer` plugin are documented here. The form
   opened through Hermes' `plugin_db` on first use: daily metrics, activities (training fields only, no GPS
   or owner fields), baselines, goals and constraints, weekly plans and sessions, and an adaptation log, with
   numbered migrations. It never stores the API key, an access token or a key fingerprint, and free text is
-  scrubbed of credentials before it is written. No tool writes to it yet.
+  scrubbed of credentials before it is written.
 - Coach presets (`presets/*.json`, loaded by `garmin_trainer/presets.py`): *The Physiologist* (default),
   *The Drill Sergeant*, *Minimum Effective Dose* and *Injury-Averse*. Each bundles a persona (tone, style,
   things to avoid, sample lines per decision), a training philosophy (intensity distribution, sessions and
@@ -22,6 +22,11 @@ All notable changes to the `garmin-trainer` plugin are documented here. The form
   presets in `<HERMES_HOME>/plugin-data/garmin-trainer/presets/` can add new presets or replace a built-in,
   optionally starting from one with `"extends"`, and invalid files are skipped with a reason. The active
   preset is saved in the local database. No tool uses presets yet.
+- `garmin_sync_history`: copies daily metrics (sleep, HRV and status, resting HR, Body Battery including at
+  wake, stress, steps, intensity minutes) and activities' training fields into the local database and recomputes
+  28-day baselines from it with the same arithmetic as `garmin_trends`. The first sync backfills 90 days (up to
+  365); later syncs top up from three days before the newest stored day. `status_only` reports what is stored
+  without contacting Garmin. README and SECURITY.md document that this history is stored unencrypted.
 
 ### Changed
 

@@ -24,6 +24,11 @@ Never include a real Garmin Personal API key, access token or health data in a r
 - **Your health and activity data.** Fetched read-only from `personal.connectapi.garmin.com` (or `.cn`), cached in
   memory for 5 minutes, and passed to the model provider you chose only when a tool runs or, if you turn it on,
   in the one-line daily context. No telemetry, no other host.
+- **Local history.** `garmin_sync_history` writes daily health metrics (sleep, HRV, resting heart rate, Body
+  Battery, stress, steps, intensity minutes) and activities' training fields to an **unencrypted** SQLite file,
+  `<HERMES_HOME>/plugin-data/garmin-trainer/trainer.db`, readable by anyone who can read the Hermes home. It never
+  holds GPS coordinates, profile fields, the API key, the access token or a key fingerprint, and free text is
+  scrubbed of credentials before it is written. Delete the file to remove the history.
 - **Activity files.** `garmin_activity_fit` saves original activity files under
   `<HERMES_HOME>/plugin-data/garmin-trainer/activity-files/`, with a 50 MB limit per file.
 - **The Desktop panel's backend routes** (`/api/plugins/garmin-trainer/`). Read-only, served by Hermes for enabled
