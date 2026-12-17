@@ -104,6 +104,9 @@ the plugin never writes the key anywhere else: not to its database, its logs, or
 
 ### Check it
 
+Replies are written for a phone screen: the verdict first (**Keep**, **Scale**, **Swap** or **Skip** and why),
+then a few short bullets, and plans as one line per session rather than tables.
+
 In any chat, `/garmin status` exchanges the key for an access token and shows when it expires. `/garmin today`
 prints today's overview. `/garmin setup` walks you through creating your coach (key check, coach preset, goal and
 training week, first sync); in a conversation, *"set up my Garmin coach"* does the same through

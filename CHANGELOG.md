@@ -19,6 +19,18 @@ All notable changes to the `garmin-trainer` plugin are documented here. The form
     controls.
   - The write-only key field adds `inputMode="text"`, `autoCapitalize`/`autoCorrect="off"` and
     `enterKeyHint="done"`, on top of `type="password"`, `autoComplete="off"` and `spellCheck={false}`.
+- Chat replies are built for phones:
+  - `coach_check_in` results start with a `summary`: the verdict first (`Swap: <reason>`), today's session
+    before → after, and the numbers in one line.
+  - `coach_generate_plan` results start with one headline per week and one line per session
+    (`Sun 8 Nov · Easy run · 40 min · Z1–2`).
+  - `coach_onboarding_status` starts with a four-line checklist.
+  - The skill has a new "Formatting replies" section: verdict first, 3-5 short bullets, no tables (the old
+    instruction to show plans as a "compact table" is gone), about 8 lines, day names instead of ISO dates.
+  - `/garmin`, `/garmin setup` and their help are plain text in short lines: `✓`/`○` checklists, one command
+    per line with its description underneath (no space-aligned columns), each coach's name, tagline and
+    command on separate lines, weekday-named plan days. `/garmin status` no longer prints the 59-character
+    config path that could not wrap.
 - **Export calendar** works where the host's file path means nothing. `/coach/calendar` also returns the
   `.ics` text (up to 512 kB), and when Desktop cannot reveal the file the panel saves it on the device through
   a local Blob link, so opening it offers "Add to Calendar". After that it falls back to copying the path,

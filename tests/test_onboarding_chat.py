@@ -51,8 +51,7 @@ def test_the_configured_key_is_always_detected():
 def test_setup_without_key_explains_how_and_where(runtime, store, monkeypatch):
     use_key(monkeypatch, runtime, None)
     out = commands.handle("setup")
-    assert out.startswith("Garmin Trainer setup: 0 of 4 steps done")
-    assert "[ ] 1. Connect your Garmin Personal API key: not set" in out
+    assert out.startswith("Coach setup: 0 of 4 done\n\n○ Garmin key: not set\n○ Coach\n○ Goal & week\n○ First sync")
     assert "Settings > Personal API Key" in out and "read-only" in out and "30, 90, 180 or 365 days" in out
     assert "hermes plugins config garmin-trainer" in out and "never in a chat" in out
     assert "<key>" not in out and "config set" not in out
@@ -62,23 +61,24 @@ def test_setup_walkthrough_through_the_command(history, runtime, store):
     out = commands.handle("setup")
     assert "saved, not verified" in out and "/garmin setup verify" in out
     out = commands.handle("setup verify")
-    assert out.startswith("Key verified") and "[x] 1." in out and "Coaches:" in out
-    assert "injury-averse: Injury-Averse." in out
+    assert out.startswith("Key verified") and "✓ Garmin key: verified" in out and "Pick a coach:" in out
+    assert "  • Injury-Averse\n    Stay healthy, stay training.\n    /garmin setup preset injury-averse" in out
     assert commands.handle("setup preset nope").startswith("/garmin setup: Unknown preset")
     out = commands.handle("setup preset Injury-Averse")
-    assert out.startswith("Coach: Injury-Averse.") and "[x] 2. Choose your coach: Injury-Averse" in out
+    assert out.startswith("Coach: Injury-Averse. Durability first.\n") and "✓ Coach: Injury-Averse" in out
     commands.handle("setup goal Run a 10k in March")
     assert commands.handle("setup days 9").startswith("/garmin setup: days_per_week must be")
     commands.handle("setup days 3")
     out = commands.handle("setup week Sunday")
-    assert "[x] 3. Set your goal and training week: Run a 10k in March, 3 days/week, weeks start sunday" in out
+    assert "✓ Goal & week: Run a 10k in March, 3 days/week, weeks start Sunday" in out
     assert "/garmin setup sync" in out
     commands.handle("setup available sun tue thu")
     commands.handle("setup notes no hills")
     out = commands.handle("setup sync")
-    assert out.startswith("Synced ") and "First week from 2026-11-08:" in out
-    assert "4 of 4 steps done (complete)" in out and "Setup is complete" in out
-    assert len(re.findall(r"^  2026-11-\d\d  ", out, re.M)) == 3
+    assert out.startswith("Synced ") and "Week 1 from Sun 8 Nov: 3 sessions" in out
+    assert "Coach setup: 4 of 4 done ✓" in out and "Check in each morning" in out
+    days = re.findall(r"^  • (\w{3} \d+ Nov) · ", out, re.M)
+    assert len(days) == 3 and {d[:3] for d in days} <= {"Sun", "Tue", "Thu"}
 
 
 def test_setup_help_skip_and_reset(runtime, store):
@@ -88,7 +88,7 @@ def test_setup_help_skip_and_reset(runtime, store):
     assert store.value(onboarding.SKIPPED_KEY) is True
     presets.set_active(store, presets.load(), "drill-sergeant")
     out = commands.handle("setup reset")
-    assert out.startswith("Walkthrough restarted") and "Choose your coach: The Drill Sergeant" in out
+    assert out.startswith("Walkthrough restarted") and "✓ Coach: The Drill Sergeant" in out
     assert store.value(onboarding.SKIPPED_KEY) is None
 
 
@@ -221,4 +221,5 @@ def test_expiry_shown_in_setup(history, runtime, store, monkeypatch):
     exp = datetime.now(timezone.utc) + timedelta(days=45, hours=1)
     use_key(monkeypatch, runtime, make_jwt(exp.timestamp()))
     out = commands.handle("setup verify")
-    assert f"expires {exp.date().isoformat()} (45 days)" in out
+    from garmin_trainer.chat import short_day
+    assert f"✓ Garmin key: verified, expires {short_day(exp.date())} {exp.year}" in out

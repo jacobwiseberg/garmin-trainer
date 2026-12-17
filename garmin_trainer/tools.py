@@ -354,7 +354,7 @@ def onboarding_status(args: dict) -> dict:
                                                       build_plan=args.get("build_plan", True) is not False)
         out["initial_sync"].pop("onboarding", None)
     state = onboarding.status(RUNTIME, store, catalog)
-    out["onboarding"] = state
+    out = {"checklist": onboarding.checklist(state), **out, "onboarding": state}
     if state["current_step"] == "api_key":
         out["how_to_add_key"] = {"steps": list(onboarding.KEY_STEPS), "where": list(onboarding.KEY_WHERE)}
     out["assistant_rules"] = ("Never ask the user to type or paste the API key into this chat, and never repeat one. "
@@ -376,7 +376,9 @@ def set_preset(args: dict) -> dict:
 def generate_plan(args: dict) -> dict:
     """Generate and save weekly training plans from the active preset."""
     coach, store, catalog = _coach()
-    return _hinted(coach.generate_plan(RUNTIME, store, catalog, args), store)
+    from . import chat
+    result = coach.generate_plan(RUNTIME, store, catalog, args)
+    return _hinted({"summary": chat.plan_summary(result["weeks"]), **result}, store)
 
 
 @_tool
@@ -384,8 +386,10 @@ def check_in(args: dict) -> dict:
     """Judge today's readiness and adapt today's planned session."""
     coach, store, catalog = _coach()
     day = parse_day(args["date"], RUNTIME.today()) if args.get("date") else None
-    return _hinted(coach.check_in(RUNTIME, store, catalog, day=day, sync_first=args.get("sync", True) is not False,
-                                  recheck=bool(args.get("recheck"))), store)
+    from . import chat
+    result = coach.check_in(RUNTIME, store, catalog, day=day, sync_first=args.get("sync", True) is not False,
+                            recheck=bool(args.get("recheck")))
+    return _hinted({"summary": chat.check_in_summary(result), **result}, store)
 
 
 @_tool

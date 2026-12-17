@@ -235,7 +235,7 @@ def test_status_command(fake, runtime):
     assert "Daily context in chats: off" in out
     fake.routes[TOKEN_PATH] = httpx.Response(401)
     runtime.client()._tokens.clear()
-    assert "Access token: failed. Garmin rejected" in commands.handle("status")
+    assert "Access token: failed.\nGarmin rejected" in commands.handle("status")
 
 
 def test_status_without_key(runtime, monkeypatch):

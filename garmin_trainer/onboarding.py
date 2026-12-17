@@ -195,6 +195,45 @@ def status(rt: Any, store: Store, catalog: Optional[presets.Catalog] = None, *,
     return out
 
 
+STEP_LABELS = {"api_key": "Garmin key", "preset": "Coach", "profile": "Goal & week", "initial_sync": "First sync"}
+
+
+def _key_detail(key: Mapping[str, Any]) -> str:
+    if not key.get("configured"):
+        return "not set"
+    if key.get("expired"):
+        return "expired"
+    detail = "verified" if key.get("verified_at") else "saved, not verified"
+    if key.get("expires_at"):
+        from .chat import short_day
+        detail += f", expires {short_day(key['expires_at'])} {key['expires_at'][:4]}"
+    return detail
+
+
+def step_detail(step: str, state: Mapping[str, Any]) -> str:
+    """One short phrase per step for chat and ``/garmin setup``."""
+    if step == "api_key":
+        return _key_detail(state["key"])
+    if step == "preset":
+        return state["preset"]["name"] if state.get("preset") else ""
+    if step == "profile":
+        p = state["profile"]
+        return ", ".join(x for x in (
+            p.get("goal"), f"{p['days_per_week']} days/week" if p.get("days_per_week") else None,
+            f"weeks start {p['week_starts_on'].capitalize()}" if p.get("week_starts_on") else None) if x)
+    history = state.get("history") or {}
+    return f"{history['days']} days, {history.get('activities', 0)} activities" if history.get("days") else ""
+
+
+def checklist(state: Mapping[str, Any]) -> list[str]:
+    """``✓ Coach: Injury-Averse`` / ``○ First sync``: one short line per step, for a phone screen."""
+    lines = []
+    for s in state["steps"]:
+        detail = step_detail(s["id"], state)
+        lines.append(f"{'✓' if s['done'] else '○'} {STEP_LABELS[s['id']]}" + (f": {detail}" if detail else ""))
+    return lines
+
+
 def next_step_text(step: Optional[str], key: Mapping[str, Any]) -> str:
     if step is None:
         return "Setup is complete. Check in each morning with coach_check_in."

@@ -10,17 +10,21 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 
-from . import __version__, onboarding, reports
+from . import __version__, chat, onboarding, reports
 from .client import KEY_CLI, KEY_ENV, KEY_PAGE, KEY_SETTINGS, GarminError, jwt_expiry
 from .runtime import RUNTIME
 from .storage import StorageError
 
 logger = logging.getLogger(__name__)
 
-HELP = f"""/garmin status  key, server, time zone and access-token check
-/garmin today   today's sleep, HRV, Body Battery, stress, steps and last activity
-/garmin setup   guided coach setup: key, coach preset, goal and week, first sync
-/garmin help    this text
+HELP = f"""/garmin status
+  key, server, time zone and token check
+/garmin today
+  sleep, HRV, Body Battery, stress, steps, last activity
+/garmin setup
+  guided coach setup: key, coach, goal and week, first sync
+/garmin help
+  this text
 
 Set up:
 1. Create a Personal API key at {KEY_PAGE}
@@ -40,26 +44,27 @@ def _when(epoch: float) -> str:
 def status() -> str:
     region = RUNTIME.region
     client = RUNTIME.client()
-    lines = [f"Garmin Connect plugin {__version__} (unofficial)",
+    lines = [f"Garmin Trainer {__version__} (unofficial)",
              f"Server: {region} ({client.base_url.removeprefix('https://')})"]
     key = RUNTIME.api_key()
     if not key:
-        lines += [f"API key: not set. Create one at {KEY_PAGE}",
-                  f"and paste it in {KEY_SETTINGS} (from a terminal: `{KEY_CLI}`)."]
+        lines += ["API key: not set.", f"Create one: {KEY_PAGE}", f"Save it in {KEY_SETTINGS},",
+                  f"or in a terminal: {KEY_CLI}"]
         return "\n".join(lines)
-    lines.append(f"API key: set ({KEY_ENV})")
+    lines.append("API key: set")
     key_expiry = jwt_expiry(key)
+    del key
     lines.append(f"Key expires: {_when(key_expiry)}" if key_expiry else
-                 "Key expiry: not readable from the key. Garmin emails you about a week before it expires.")
+                 "Key expiry: unknown (Garmin emails you a week before).")
     try:
         token = client.token()
-        lines.append(f"Access token: OK, valid until {_when(token.expires_at)} (renewed automatically)")
+        lines.append(f"Access token: OK until {_when(token.expires_at)} (auto-renewed)")
     except GarminError as exc:
-        lines.append(f"Access token: failed. {exc}")
+        lines.append(f"Access token: failed.\n{exc}")
     lines.append(f"Time zone: {RUNTIME.zone_choice().describe()}")
     injecting = RUNTIME.flag("inject_daily_context", False)
-    lines.append(f"Daily context in chats: {'on' if injecting else 'off'} "
-                 "(setting plugins.entries.garmin-trainer.settings.inject_daily_context)")
+    lines.append(f"Daily context in chats: {'on' if injecting else 'off'}")
+    lines.append("(Settings > Plugins > garmin-trainer)")
     return "\n".join(lines)
 
 
@@ -70,65 +75,67 @@ def today() -> str:
         return str(exc)
 
 
-SETUP_HELP = """/garmin setup                  where you are and the next step
-/garmin setup verify           test the saved key (read-only)
-/garmin setup preset <id>      choose your coach (physiologist, drill-sergeant, minimum-effective-dose, injury-averse)
-/garmin setup goal <text>      your primary goal, e.g. /garmin setup goal 10k in March
-/garmin setup days <1-7>       training days per week
-/garmin setup week <day>       first day of your week: monday, sunday or saturday
-/garmin setup available <days> the weekdays you can train, e.g. sun tue thu fri
-/garmin setup notes <text>     constraints, e.g. left knee: no downhill repeats
-/garmin setup sync             first history sync, baselines and your first week's plan
-/garmin setup skip | reset     hide the setup reminders, or start the walkthrough again
-The key is never typed here: """ + "; ".join(onboarding.KEY_WHERE[:2]) + "."
+SETUP_HELP = """/garmin setup
+  where you are and the next step
+/garmin setup verify
+  test the saved key (read-only)
+/garmin setup preset <id>
+  physiologist, drill-sergeant, minimum-effective-dose or injury-averse
+/garmin setup goal <text>
+  your primary goal, e.g. 10k in March
+/garmin setup days <1-7>
+  training days per week
+/garmin setup week <day>
+  first day of your week: sunday, monday or saturday
+/garmin setup available <days>
+  the days you can train, e.g. sun tue thu
+/garmin setup notes <text>
+  constraints, e.g. left knee: no downhill
+/garmin setup sync
+  first sync, baselines and your first week
+/garmin setup skip | reset
+  hide the reminders, or start again
+
+The key is never typed here: """ + "Desktop's Garmin panel, or hermes plugins config garmin-trainer."
 
 
-def _check(done: bool) -> str:
-    return "[x]" if done else "[ ]"
+def _tagline(text: str) -> str:
+    """The first clause (up to ``.``, ``:`` or ``;``): one short line per coach on a phone."""
+    import re
+    first = re.split(r"[.:;]\s", str(text or "") + " ", maxsplit=1)[0].strip().rstrip(".:;")
+    return first + "."
 
 
 def setup_text(state: dict) -> str:
+    """Plain text with short lines (it reaches terminals, phones and messaging apps): the checklist, then
+    only what the next step needs."""
     done = sum(s["done"] for s in state["steps"])
-    lines = [f"Garmin Trainer setup: {done} of {len(state['steps'])} steps done"
-             + (" (complete)" if state["complete"] and state["current_step"] is None else "")]
-    key, profile = state["key"], state["profile"]
-    for n, s in enumerate(state["steps"], 1):
-        detail = ""
-        if s["id"] == "api_key":
-            if key.get("expired"):
-                detail = "expired"
-            elif key["verified_at"]:
-                detail = f"verified {key['verified_at'][:10]}"
-            elif key["configured"]:
-                detail = "saved, not verified"
-            else:
-                detail = "not set"
-            if key.get("expires_at") and not key.get("expired"):
-                detail += f", expires {key['expires_at'][:10]} ({key.get('expires_in_days')} days)"
-        elif s["id"] == "preset" and state["preset"]:
-            detail = state["preset"]["name"]
-        elif s["id"] == "profile":
-            bits = [b for b in (profile["goal"], f"{profile['days_per_week']} days/week" if profile["days_per_week"] else None,
-                                f"weeks start {profile['week_starts_on']}" if profile["week_starts_on"] else None) if b]
-            detail = ", ".join(bits)
-        elif s["id"] == "initial_sync" and state["history"].get("days"):
-            detail = f"{state['history']['days']} days, {state['history']['activities']} activities stored"
-        lines.append(f"{_check(s['done'])} {n}. {s['title']}" + (f": {detail}" if detail else ""))
+    complete = state["complete"] and state["current_step"] is None
+    lines = [f"Coach setup: {done} of {len(state['steps'])} done" + (" ✓" if complete else ""), ""]
+    lines += onboarding.checklist(state)
+    key = state["key"]
     step = state["current_step"]
     if step == "api_key":
-        lines += ["", "How to get the key:"] + [f"  {i}. {t}" for i, t in enumerate(onboarding.KEY_STEPS, 1)]
-        lines += ["Where to enter it (never in a chat):"] + [f"  - {w}" for w in onboarding.KEY_WHERE]
+        lines += ["", "Get a key (read-only, shown once):", f"  {onboarding.KEY_PAGE}",
+                  "  Garmin Connect > Settings > Personal API Key.",
+                  "  Pick 30, 90, 180 or 365 days.",
+                  "", "Save it in a secure field, never in a chat:",
+                  "  • Desktop: the Garmin panel's setup card",
+                  "  • Terminal: hermes plugins config garmin-trainer"]
         if key["configured"] and not key.get("expired"):
-            lines.append("Then: /garmin setup verify")
+            lines += ["", "Then: /garmin setup verify"]
     elif step == "preset":
-        lines += ["", "Coaches:"] + [f"  {p['id']}: {p['name']}. {p['tagline']}" for p in state["presets"]]
-        lines.append("Choose one: /garmin setup preset <id>")
+        lines += ["", "Pick a coach:"]
+        for p in state["presets"]:
+            lines += [f"  • {p['name']}", f"    {_tagline(p['tagline'])}", f"    /garmin setup preset {p['id']}"]
     elif step == "profile":
-        lines += ["", "Tell the coach: /garmin setup goal <text>, /garmin setup days <1-7>, "
-                      "/garmin setup week <monday|sunday|saturday> (optional: available, notes)."]
+        lines += ["", "Tell the coach:", "  /garmin setup goal <your goal>", "  /garmin setup days <1-7>",
+                  "  /garmin setup week <sunday|monday|saturday>",
+                  "Optional: /garmin setup available, /garmin setup notes"]
     elif step == "initial_sync":
-        lines += ["", "Last step: /garmin setup sync (reads 90 days of history, computes baselines, plans your first week)."]
-    lines += ["", f"Next: {state['next']}"]
+        lines += ["", "Last step: /garmin setup sync", "(90 days of history, baselines, your first week)"]
+    else:
+        lines += ["", "Check in each morning: ask Hermes \"should I train today?\""]
     return "\n".join(lines)
 
 
@@ -147,10 +154,10 @@ def setup(args: list[str]) -> str:
     elif action == "verify":
         result = onboarding.verify_key(RUNTIME, store)
         prefix = ("Key verified: Garmin accepted it (read-only).\n\n" if result["ok"]
-                  else f"Key check failed: {result['message']}\n\n")
+                  else f"Key check failed.\n{result['message']}\n\n")
     elif action == "preset" and rest:
         chosen = onboarding.choose_preset(store, catalog, rest.lower())
-        prefix = f"Coach: {chosen['active']['name']}. {chosen['philosophy']}\n\n"
+        prefix = f"Coach: {chosen['active']['name']}. {_tagline(chosen['philosophy'])}\n\n"
     elif action in ("goal", "notes") and rest:
         onboarding.save_profile(RUNTIME, store, **{action: rest})
         prefix = f"Saved your {'goal' if action == 'goal' else 'constraints'}.\n\n"
@@ -166,12 +173,10 @@ def setup(args: list[str]) -> str:
     elif action == "sync":
         result = onboarding.initial_sync(RUNTIME, store, catalog, build_plan=True)
         synced = result["sync"]
-        prefix = f"Synced {synced['days_stored']} days and {synced['activities_stored']} activities ({synced['range']}).\n"
+        prefix = f"Synced {synced['days_stored']} days and {synced['activities_stored']} activities.\n"
         if result.get("plan"):
-            week = result["plan"]["weeks"][0]
-            prefix += f"First week from {week['week_start']}:\n" + "\n".join(
-                f"  {s['day']}  {s['title']}" + (f", {s['duration_min']} min" if s.get("duration_min") else "")
-                for s in week["sessions"]) + "\n"
+            week = chat.plan_summary(result["plan"]["weeks"][:1])[0]
+            prefix += f"\n{week['headline']}\n" + "\n".join(f"  • {line}" for line in week["sessions"]) + "\n"
         elif result.get("plan_error"):
             prefix += f"No plan yet: {result['plan_error']}\n"
         prefix += "\n"
