@@ -492,3 +492,101 @@ def coach_export_calendar(rt: Runtime, weeks: Any = 4) -> dict:
     return _envelope("ok", path=result["path"], events=result["events"], range=result["range"],
                      cancelled=result["cancelled"])
 
+
+# -- onboarding walkthrough -----------------------------------------------------------------------
+# The key travels one way only: POST /onboarding/key hands it to Hermes' secret store. No route returns
+# it, the status reports only whether a key is configured, when it was verified and when it expires.
+
+def _onboarding_view(rt: Runtime, store: Any, catalog: Any, **extra: Any) -> dict:
+    from . import onboarding
+    state = onboarding.status(rt, store, catalog)
+    return _envelope("ok", **state, key_steps=list(onboarding.KEY_STEPS), key_where=list(onboarding.KEY_WHERE),
+                     **extra)
+
+
+@guarded
+def onboarding_overview(rt: Runtime) -> dict:
+    store, catalog = _coach_ctx()
+    return _onboarding_view(rt, store, catalog)
+
+
+def onboarding_save_key(rt: Runtime, payload: Any, *, admitted: bool = True) -> dict:
+    """Store the key in Hermes' secret store. Never logs, echoes or returns it, whatever happens."""
+    from . import keystore
+    value = payload.get("key") if isinstance(payload, dict) else None
+    payload = None
+    if not admitted:
+        return _envelope("error", "This request was not authorized to save credentials. " + keystore.SETTINGS_HINT)
+    try:
+        keystore.save_key(value)
+    except ValueError as exc:  # shape check: its messages never quote the value
+        return _envelope("error", str(exc))
+    except keystore.KeyStoreError as exc:  # fixed messages
+        return _envelope("error", str(exc))
+    except Exception as exc:  # noqa: BLE001 -- nothing about it is logged: it could carry the value
+        return _envelope("error", f"Could not save the key ({type(exc).__name__}). " + keystore.SETTINGS_HINT)
+    finally:
+        value = None
+    return _envelope("ok", saved=True, stored_as=KEY_ENV,
+                     next="Test the connection to verify the key with a read-only request.")
+
+
+@guarded
+def onboarding_verify(rt: Runtime) -> dict:
+    from . import onboarding
+    store, catalog = _coach_ctx()
+    return _onboarding_view(rt, store, catalog, key_check=onboarding.verify_key(rt, store))
+
+
+@guarded
+def onboarding_preset(rt: Runtime, preset_id: Any) -> dict:
+    from . import onboarding
+    store, catalog = _coach_ctx()
+    onboarding.choose_preset(store, catalog, str(preset_id or ""))
+    return _onboarding_view(rt, store, catalog)
+
+
+PROFILE_FIELDS = ("goal", "days_per_week", "week_starts_on", "available_days", "sport", "notes")
+
+
+@guarded
+def onboarding_profile(rt: Runtime, payload: Any) -> dict:
+    from . import onboarding
+    if not isinstance(payload, dict):
+        raise ValueError("send the profile as a JSON object")
+    store, catalog = _coach_ctx()
+    onboarding.save_profile(rt, store, **{k: payload.get(k) for k in PROFILE_FIELDS})
+    return _onboarding_view(rt, store, catalog)
+
+
+@guarded
+def onboarding_sync(rt: Runtime, *, build_plan: bool = True) -> dict:
+    from . import onboarding
+    store, catalog = _coach_ctx()
+    result = onboarding.initial_sync(rt, store, catalog, build_plan=build_plan)
+    synced = result["sync"]
+    summary = {"range": synced["range"], "days_stored": synced["days_stored"],
+               "activities_stored": synced["activities_stored"]}
+    extra: dict[str, Any] = {"sync": summary}
+    if result.get("plan"):
+        extra["first_week"] = result["plan"]["weeks"][0]
+    if result.get("plan_error"):
+        extra["plan_error"] = result["plan_error"]
+    return _onboarding_view(rt, store, catalog, **extra)
+
+
+@guarded
+def onboarding_skip(rt: Runtime, skipped: Any = True) -> dict:
+    from . import onboarding
+    store, catalog = _coach_ctx()
+    onboarding.skip(store, skipped is not False)
+    return _onboarding_view(rt, store, catalog)
+
+
+@guarded
+def onboarding_reset(rt: Runtime) -> dict:
+    from . import onboarding
+    store, catalog = _coach_ctx()
+    onboarding.reset(store)
+    return _onboarding_view(rt, store, catalog)
+

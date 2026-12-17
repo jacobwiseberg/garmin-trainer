@@ -14,8 +14,18 @@ export const host = {
 export const queryClient = { invalidateQueries: () => {}, removeQueries: () => {} }
 
 let current = { data: undefined, error: null }
+const byName = {}
 export function setQuery(data, error = null) {
   current = { data, error }
 }
-export const useQuery = () => ({ ...current, isLoading: false, isFetching: false, refetch: () => {} })
+// Data for one query, by the last part of its key ('overview', 'coach', 'onboarding'); null clears it.
+export function setQueryFor(name, data, error = null) {
+  if (data === null) delete byName[name]
+  else byName[name] = { data, error }
+}
+export const useQuery = ({ queryKey = [] } = {}) => {
+  const name = queryKey[2]
+  const found = byName[name] || current
+  return { ...found, isLoading: false, isFetching: false, refetch: () => {} }
+}
 export const useValue = value => value

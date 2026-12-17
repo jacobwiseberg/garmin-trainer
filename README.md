@@ -296,6 +296,11 @@ one look at today's readiness next to your chat.
   the change since the previous estimate. Hidden when Garmin has none for the account.
 - **Last activity:** name and type ("Strength training"), when ("Yesterday, 13:05"), distance, time, pace or speed,
   average heart rate, training load.
+- **Setup walkthrough:** on first use (no key, or setup unfinished) a *Set up your coach* card opens with four
+  steps: how to create the Garmin key, with a write-only field that saves it to Hermes' credential store and a
+  **Test connection** button (a read-only call); coach preset cards; goal, training days and the first day of your
+  week; and **Sync & build my first week**. It can be skipped once a key is saved, and reopened with
+  `/garmin setup reset`.
 - **Coach:** the active preset in a dropdown (switching it changes the persona and rules for the next check-in),
   this week's plan next to the readiness cards (today highlighted; scaled, swapped and skipped sessions badged,
   with the reason on hover), **Check today's workout** (runs `coach_check_in`: syncs, shows the verdict, the
@@ -335,6 +340,10 @@ or the access token:
 | `POST /coach/preset` | `{"preset_id": ...}`: switch the active preset |
 | `POST /coach/check-in` | run today's check-in (`{"recheck": true}` re-judges); returns the verdict, its inputs and the adjusted sessions |
 | `POST /coach/calendar` | `{"weeks": 4}`: write the `.ics` and return its path |
+| `GET /onboarding` | the walkthrough: each step's state, presets, profile, and key status (configured, verified, expiry; never the key) |
+| `POST /onboarding/key` | `{"key": ...}`: write-only, saved through Hermes' secret store; the response never contains it |
+| `POST /onboarding/verify` | read-only probe of the saved key (token exchange plus one settings read) |
+| `POST /onboarding/preset`, `/profile`, `/sync`, `/skip`, `/reset` | the other steps; `/sync` runs the first 90-day sync and plans the first week |
 
 ## Settings
 

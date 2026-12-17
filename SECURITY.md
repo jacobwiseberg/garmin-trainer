@@ -18,7 +18,14 @@ Never include a real Garmin Personal API key, access token or health data in a r
 ## What the plugin handles
 
 - **The Garmin Personal API key.** Read through Hermes' secret route (`get_secret`, per profile) on each request,
-  stored by Hermes in the profile's `.env`. The plugin never writes, logs or returns it, and never reads it from files.
+  stored by Hermes in the profile's `.env` (mode `0600`). The plugin never logs or returns it and never reads it
+  from files. Its only write is the Desktop walkthrough's key field: `POST /api/plugins/garmin-trainer/onboarding/key`
+  hands the value to Hermes' public secret port (`hermes_secret_port`, the profile's `local` store), the same place
+  Settings > Plugins and `hermes plugins config` write. That route is write-only (no route returns the key), sits
+  behind Hermes' dashboard authentication like every `/api/` route, refuses a request the plugin host marks as
+  not admitted, never echoes the body (no validation error reflects it), and replaces any store error with a fixed
+  message. The panel clears the field before sending and keeps the key in no storage. There is no fallback file.
+  The local database keeps only when the key was verified and when it expires.
 - **Chat and slash commands never take the key.** `/garmin` and the `coach_onboarding_status` tool refuse text that
   looks like a key or token (and any argument named like one) without using, saving or repeating it, and tell
   the user to replace that key. The skill tells the model never to ask for the key in chat; when the key is

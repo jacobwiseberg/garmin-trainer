@@ -27,6 +27,13 @@ All notable changes to the `garmin-trainer` plugin are documented here. The form
 - `coach_onboarding_status` tool, registered without the key check so a brand-new user's model can run setup:
   reports the steps and does them (preset, profile, read-only key check, first sync and first week). It has no
   key parameter and refuses any key-shaped argument without using, storing or repeating it.
+- Desktop onboarding walkthrough: a *Set up your coach* card opens while setup is unfinished (and whenever no key
+  is configured) with the four steps: key instructions, a write-only key field and **Test connection**; preset
+  cards; goal, days per week and first day of the week; **Sync & build my first week**. Skippable once a key exists.
+  New routes `GET /onboarding` and `POST /onboarding/{key,verify,preset,profile,sync,skip,reset}`. The key route
+  saves through Hermes' secret port, never returns or echoes the value (not even in validation errors), and
+  refuses requests the plugin host did not admit. Node tests drive the wizard and prove the field is cleared
+  before the single POST and that the panel uses no storage, console or direct network API.
 - The garmin skill declares `GARMIN_PERSONAL_API_KEY` in `required_environment_variables`, so Hermes opens its
   masked setup prompt when the key is missing, and explains the first-run walkthrough.
 

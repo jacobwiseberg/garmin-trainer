@@ -834,7 +834,7 @@ function TerminalHint() {
       jsx('summary', { children: 'Using the terminal?' }),
       jsx('p', {
         className: 'gc-fineprint',
-        children: 'Run this instead (start the line with a space to keep the key out of your shell history):'
+        children: 'Run this instead. Hermes asks for the key with a masked prompt, so it never lands in your shell history:'
       }),
       jsx(CopyCommand, {})
     ]
@@ -908,6 +908,363 @@ function Onboarding({ state, message, onRetry }) {
   })
 }
 
+// -- onboarding walkthrough ---------------------------------------------------------------------
+// The key is write-only: it is posted once to /onboarding/key (Hermes' secret store) and the input is
+// cleared before the request is sent. It is never kept in storage, logged, or returned by any route.
+
+export const ONBOARDING_STEPS = ['api_key', 'preset', 'profile', 'initial_sync']
+const WEEK_START_OPTIONS = [
+  ['sunday', 'Sunday'],
+  ['monday', 'Monday'],
+  ['saturday', 'Saturday']
+]
+
+function useOnboarding() {
+  const profile = useValue(host.state.profile)
+  return useQuery({
+    queryKey: [ID, profile, 'onboarding'],
+    queryFn: () => rest('/onboarding'),
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: false
+  })
+}
+
+export function wizardVisible(ob) {
+  if (!ob || ob.state !== 'ok') return false
+  if (!ob.key?.configured) return true
+  return !ob.complete && !ob.skipped
+}
+
+function expiryDate(iso) {
+  const d = parseLocal(String(iso).slice(0, 10))
+  return d ? d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : String(iso).slice(0, 10)
+}
+
+export function keyStatusText(key = {}) {
+  if (!key.configured) return 'No key saved yet.'
+  if (key.expired) return 'Your key has expired. Create a new one.'
+  const expiry = key.expires_at
+    ? ` It expires ${expiryDate(key.expires_at)} (${key.expires_in_days} day${key.expires_in_days === 1 ? '' : 's'}).`
+    : ''
+  return key.verified_at ? `Connected: Garmin accepted your key.${expiry}` : `Key saved, not tested yet.${expiry}`
+}
+
+async function onboardingCall(path, body) {
+  const result = await rest(path, { method: 'POST', body: body || {} })
+  refreshCoach()
+  return result
+}
+
+function StepError({ message }) {
+  return message ? jsx('p', { className: 'gc-fineprint gc-error', role: 'alert', children: message }) : null
+}
+
+export function KeyStep({ ob }) {
+  const profile = useValue(host.state.profile)
+  const [keyText, setKeyText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const verify = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const result = await onboardingCall('/onboarding/verify')
+      if (result?.key_check && !result.key_check.ok) setError(result.key_check.message)
+      else if (result?.state !== 'ok') setError(result?.message || 'The test failed.')
+    } catch (err) {
+      setError(String(err.message || err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const save = async event => {
+    event?.preventDefault?.()
+    const value = keyText
+    setKeyText('') // cleared before the request: the field never holds the key after Save
+    if (!value.trim()) {
+      setError('Paste the key Garmin showed you.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const result = await onboardingCall('/onboarding/key', { key: value })
+      if (result?.state !== 'ok') {
+        setError(result?.message || 'Could not save the key.')
+        return
+      }
+    } catch (err) {
+      setError(String(err.message || err))
+      return
+    } finally {
+      setBusy(false)
+    }
+    await verify()
+  }
+  return jsxs('div', {
+    className: 'gc-wizard-step',
+    children: [
+      jsx('ol', { className: 'gc-steps', children: (ob.key_steps || []).map((t, i) => jsx('li', { children: jsx('p', { children: t }) }, i)) }),
+      jsxs('button', {
+        type: 'button',
+        className: 'gc-button',
+        onClick: openKeyPage,
+        children: [jsx('span', { children: 'Open Garmin’s key page' }), jsx(Icon, { name: 'external' })]
+      }),
+      jsxs('form', {
+        className: 'gc-key-form',
+        onSubmit: save,
+        autoComplete: 'off',
+        children: [
+          jsx('label', { className: 'gc-sr', htmlFor: 'gc-key-input', children: 'Garmin Personal API key' }),
+          jsx('input', {
+            id: 'gc-key-input',
+            className: 'gc-input',
+            type: 'password',
+            value: keyText,
+            onChange: e => setKeyText(e.target.value),
+            placeholder: 'Paste your Personal API key',
+            autoComplete: 'off',
+            spellCheck: false,
+            'data-1p-ignore': 'true',
+            'data-lpignore': 'true',
+            disabled: busy
+          }),
+          jsx('button', { type: 'submit', className: 'gc-button gc-button-primary', disabled: busy || !keyText, children: 'Save' })
+        ]
+      }),
+      jsx('p', { className: 'gc-fineprint', children: 'Saved in Hermes’ own credential store for this profile. It is never shown again, and never sent to the chat.' }),
+      jsxs('div', {
+        className: 'gc-actions',
+        children: [
+          jsx('button', {
+            type: 'button',
+            className: 'gc-button',
+            onClick: verify,
+            disabled: busy || !ob.key?.configured,
+            children: busy ? 'Testing…' : 'Test connection'
+          }),
+          jsx('span', { className: 'gc-fineprint', role: 'status', children: keyStatusText(ob.key) })
+        ]
+      }),
+      jsx(StepError, { message: error }),
+      jsxs('details', {
+        className: 'gc-terminal',
+        children: [
+          jsx('summary', { children: 'Other ways to add the key' }),
+          jsx('button', { type: 'button', className: 'gc-link', onClick: () => openKeySettings(profile), children: `Open ${SETTINGS_PATH_TEXT}` }),
+          jsx('p', { className: 'gc-fineprint', children: 'Or in a terminal (masked prompt):' }),
+          jsx(CopyCommand, {})
+        ]
+      })
+    ]
+  })
+}
+
+export function PresetStep({ ob }) {
+  const [error, setError] = useState('')
+  const choose = async id => {
+    setError('')
+    try {
+      const result = await onboardingCall('/onboarding/preset', { preset_id: id })
+      if (result?.state !== 'ok') setError(result?.message || 'Could not choose that coach.')
+    } catch (err) {
+      setError(String(err.message || err))
+    }
+  }
+  return jsxs('div', {
+    className: 'gc-wizard-step',
+    children: [
+      jsx('div', {
+        className: 'gc-preset-cards',
+        role: 'group',
+        'aria-label': 'Coach presets',
+        children: (ob.presets || []).map(p =>
+          jsxs(
+            'button',
+            {
+              type: 'button',
+              className: 'gc-preset-card',
+              'aria-pressed': ob.preset?.id === p.id ? 'true' : 'false',
+              onClick: () => void choose(p.id),
+              children: [jsx('span', { className: 'gc-preset-name', children: p.name }), jsx('span', { className: 'gc-preset-tagline', children: p.tagline })]
+            },
+            p.id
+          )
+        )
+      }),
+      jsx(StepError, { message: error })
+    ]
+  })
+}
+
+export function ProfileStep({ ob }) {
+  const saved = ob.profile || {}
+  const [goal, setGoal] = useState(saved.goal || '')
+  const [days, setDays] = useState(saved.days_per_week || 3)
+  const [weekStart, setWeekStart] = useState(saved.week_starts_on || 'monday')
+  const [error, setError] = useState('')
+  const submit = async event => {
+    event?.preventDefault?.()
+    setError('')
+    try {
+      const result = await onboardingCall('/onboarding/profile', { goal, days_per_week: Number(days), week_starts_on: weekStart })
+      if (result?.state !== 'ok') setError(result?.message || 'Could not save.')
+    } catch (err) {
+      setError(String(err.message || err))
+    }
+  }
+  return jsxs('form', {
+    className: 'gc-wizard-step gc-profile-form',
+    onSubmit: submit,
+    children: [
+      jsxs('label', {
+        children: [
+          jsx('span', { children: 'Primary goal' }),
+          jsx('input', { className: 'gc-input', type: 'text', value: goal, maxLength: 200, placeholder: 'e.g. Run a 10k in March', onChange: e => setGoal(e.target.value) })
+        ]
+      }),
+      jsxs('label', {
+        children: [
+          jsx('span', { children: 'Training days per week' }),
+          jsx('select', {
+            className: 'gc-select',
+            value: days,
+            onChange: e => setDays(e.target.value),
+            children: [1, 2, 3, 4, 5, 6, 7].map(n => jsx('option', { value: n, children: n }, n))
+          })
+        ]
+      }),
+      jsxs('fieldset', {
+        className: 'gc-week-start',
+        children: [
+          jsx('legend', { children: 'My week starts on' }),
+          ...WEEK_START_OPTIONS.map(([value, label]) =>
+            jsxs(
+              'label',
+              {
+                children: [
+                  jsx('input', { type: 'radio', name: 'gc-week-start', value, checked: weekStart === value, onChange: () => setWeekStart(value) }),
+                  label
+                ]
+              },
+              value
+            )
+          )
+        ]
+      }),
+      jsx('button', { type: 'submit', className: 'gc-button gc-button-primary', disabled: !goal.trim(), children: 'Save' }),
+      jsx(StepError, { message: error })
+    ]
+  })
+}
+
+export function SyncStep() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const run = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const result = await onboardingCall('/onboarding/sync', { build_plan: true })
+      if (result?.state !== 'ok') setError(result?.message || 'The sync failed.')
+      else host.notify({ kind: 'success', message: `Synced ${result.sync.days_stored} days. Your first week is ready.` })
+    } catch (err) {
+      setError(String(err.message || err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return jsxs('div', {
+    className: 'gc-wizard-step',
+    children: [
+      jsx('p', { children: 'Reads your last 90 days from Garmin (read-only), computes your baselines, and plans your first week.' }),
+      jsxs('button', {
+        type: 'button',
+        className: 'gc-button gc-button-primary',
+        onClick: run,
+        disabled: busy,
+        'aria-busy': busy ? 'true' : 'false',
+        children: [jsx(Icon, { name: busy ? 'refresh' : 'spark', className: busy ? 'gc-icon gc-spin' : 'gc-icon' }), busy ? 'Syncing…' : 'Sync & build my first week']
+      }),
+      jsx(StepError, { message: error })
+    ]
+  })
+}
+
+const STEP_BODY = { api_key: KeyStep, preset: PresetStep, profile: ProfileStep, initial_sync: SyncStep }
+
+export function stepSummary(id, ob) {
+  if (id === 'api_key') return keyStatusText(ob.key)
+  if (id === 'preset') return ob.preset?.name || ''
+  if (id === 'profile') {
+    const p = ob.profile || {}
+    return [p.goal, p.days_per_week && `${p.days_per_week} days/week`, p.week_starts_on && `weeks start ${p.week_starts_on}`].filter(Boolean).join(' · ')
+  }
+  return ob.history?.days ? `${ob.history.days} days stored` : ''
+}
+
+export function OnboardingWizard({ ob }) {
+  const [opened, setOpened] = useState(null)
+  const steps = ob.steps || []
+  const current = opened || ob.current_step || 'api_key'
+  const done = steps.filter(s => s.done).length
+  const skip = async () => {
+    try {
+      await onboardingCall('/onboarding/skip', { skipped: true })
+    } catch (err) {
+      host.notify({ kind: 'warning', message: String(err.message || err) })
+    }
+  }
+  return jsxs('section', {
+    className: 'gc-section gc-wizard',
+    'aria-labelledby': 'gc-wizard-title',
+    children: [
+      jsxs('div', {
+        className: 'gc-coach-head',
+        children: [
+          jsxs('h2', {
+            id: 'gc-wizard-title',
+            className: 'gc-section-title',
+            children: ['Set up your coach', jsx('span', { className: 'gc-section-note', children: `${done} of ${steps.length}` })]
+          }),
+          ob.key?.configured && jsx('button', { type: 'button', className: 'gc-link', onClick: skip, children: 'Skip for now' })
+        ]
+      }),
+      jsx('ol', {
+        className: 'gc-wizard-steps',
+        children: steps.map((s, i) => {
+          const Body = STEP_BODY[s.id]
+          const open = s.id === current
+          return jsxs(
+            'li',
+            {
+              'data-done': s.done ? 'true' : 'false',
+              'data-open': open ? 'true' : 'false',
+              children: [
+                jsxs('button', {
+                  type: 'button',
+                  className: 'gc-wizard-head',
+                  'aria-expanded': open ? 'true' : 'false',
+                  onClick: () => setOpened(open ? null : s.id),
+                  children: [
+                    jsx('span', { className: 'gc-wizard-mark', 'aria-hidden': 'true', children: s.done ? '✓' : String(i + 1) }),
+                    jsx('span', { className: 'gc-wizard-title', children: s.title }),
+                    !open && s.done && jsx('span', { className: 'gc-wizard-summary', children: stepSummary(s.id, ob) })
+                  ]
+                }),
+                open && Body && jsx(Body, { ob })
+              ]
+            },
+            s.id
+          )
+        })
+      })
+    ]
+  })
+}
+
 function ErrorView({ title, message, hint, onRetry }) {
   return jsxs('div', {
     className: 'gc-body',
@@ -963,7 +1320,9 @@ function Footer({ status }) {
 
 export function GarminPanel() {
   const { data, error, isLoading, isFetching, dataUpdatedAt, refresh, refetch } = useOverview()
+  const { data: ob } = useOnboarding()
   const state = data?.state
+  const wizard = wizardVisible(ob) ? jsx(OnboardingWizard, { ob }) : null
   let body
   if (isLoading) body = jsx(Loading, {})
   else if (error)
@@ -972,6 +1331,14 @@ export function GarminPanel() {
       message: 'Turn the plugin’s agent half on: in Capabilities › Plugins, switch on Agent in the Garmin row, then select Try again. If it still fails, quit and reopen Hermes.',
       hint: String(error.message || error),
       onRetry: () => refetch()
+    })
+  else if ((state === 'not_configured' || state === 'auth_error') && wizard)
+    body = jsxs('div', {
+      className: 'gc-body',
+      children: [
+        state === 'auth_error' && jsx('p', { className: 'gc-fineprint gc-error', role: 'alert', children: data.message }),
+        wizard
+      ]
     })
   else if (state === 'not_configured' || state === 'auth_error')
     body = jsx(Onboarding, { state, message: state === 'auth_error' ? data.message : '', onRetry: refresh })
@@ -985,6 +1352,7 @@ export function GarminPanel() {
     body = jsxs('div', {
       className: 'gc-body',
       children: [
+        wizard,
         jsx('section', {
           className: 'gc-cards',
           'aria-label': 'Readiness',
@@ -1104,6 +1472,30 @@ const CSS = `
 .gc-verdict[data-tone=bad]{--gc-tone:var(--gc-bad)}
 .gc-verdict-head{display:flex;align-items:baseline;gap:8px}
 .gc-verdict-inputs,.gc-verdict-session{font-size:12px;color:var(--ui-text-secondary)}
+.gc-wizard{padding:12px;border:1px solid color-mix(in srgb,var(--ui-accent) 35%,transparent);border-radius:12px;background:color-mix(in srgb,var(--ui-accent) 5%,transparent)}
+.gc-wizard-steps{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.gc-wizard-steps>li{border:1px solid var(--gc-soft);border-radius:9px;overflow:hidden}
+.gc-wizard-steps>li[data-open=true]{border-color:var(--gc-line)}
+.gc-wizard-head{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;font:inherit;text-align:left;cursor:pointer;color:inherit;background:transparent}
+.gc-wizard-mark{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;border-radius:50%;border:1px solid var(--gc-line);font-size:11px;font-weight:600}
+.gc-wizard-steps>li[data-done=true] .gc-wizard-mark{border-color:var(--gc-good);color:var(--gc-good)}
+.gc-wizard-title{font-weight:500}
+.gc-wizard-summary{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--ui-text-tertiary)}
+.gc-wizard-step{display:flex;flex-direction:column;gap:10px;padding:2px 12px 12px 38px}
+.gc-key-form{display:flex;gap:8px}
+.gc-input{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--gc-line);border-radius:8px;font:inherit;color:inherit;background:transparent}
+.gc-preset-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.gc-preset-card{display:flex;flex-direction:column;gap:3px;padding:9px 10px;border:1px solid var(--gc-line);border-radius:9px;font:inherit;text-align:left;cursor:pointer;color:inherit;background:transparent}
+.gc-preset-card:hover{background:var(--ui-control-hover-background)}
+.gc-preset-card[aria-pressed=true]{border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 10%,transparent)}
+.gc-preset-name{font-weight:600}
+.gc-preset-tagline{font-size:11.5px;color:var(--ui-text-secondary)}
+.gc-profile-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ui-text-secondary)}
+.gc-profile-form .gc-select{max-width:none;align-self:flex-start}
+.gc-week-start{display:flex;flex-wrap:wrap;gap:12px;margin:0;padding:0;border:0;font-size:12px}
+.gc-week-start legend{margin-bottom:4px;color:var(--ui-text-secondary)}
+.gc-week-start label{flex-direction:row;align-items:center;gap:4px;color:inherit}
+.gc-error{color:var(--gc-bad)}
 .gc-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .gc-section{display:flex;flex-direction:column;gap:8px;min-width:0}
 .gc-section-title{display:flex;align-items:baseline;gap:8px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ui-text-tertiary)}

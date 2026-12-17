@@ -16,9 +16,9 @@ import importlib.util
 import sys
 from pathlib import Path
 
-from typing import Optional
+from typing import Any, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Body, Request
 
 # Why sys.modules: Hermes imports this file standalone (no parent package, so no relative import),
 # and the package's own relative imports (``from .client import ...``) need it registered under some
@@ -113,4 +113,57 @@ def coach_check_in(payload: Optional[dict] = None) -> dict:
 def coach_calendar(payload: Optional[dict] = None) -> dict:
     """Write the plan to ``plugin-data/garmin-trainer/calendar/garmin-trainer.ics``; returns its path."""
     return panel.coach_export_calendar(RUNTIME, (payload or {}).get("weeks", 4))
+
+
+# -- onboarding walkthrough ------------------------------------------------------------------------
+# GET returns the steps and key status (configured / verified / expiry), never the key.
+
+@router.get("/onboarding")
+def onboarding() -> dict:
+    return panel.onboarding_overview(RUNTIME)
+
+
+@router.post("/onboarding/key")
+def onboarding_key(request: Request, payload: Any = Body(None)) -> dict:
+    """Write-only: ``{"key": ...}`` goes to Hermes' secret store; the response never contains it.
+
+    ``Any`` rather than a model: a validation error would echo the body back. Every ``/api/`` route
+    already needs the dashboard session (Hermes' auth middleware); a plugin host additionally marks
+    whether the original request passed the sensitive-route check, and a request it marks as not
+    admitted is refused."""
+    admitted = getattr(request.state, "hosted_http_authenticated", None) is not False
+    return panel.onboarding_save_key(RUNTIME, payload, admitted=admitted)
+
+
+@router.post("/onboarding/verify")
+def onboarding_verify() -> dict:
+    """Read-only probe of the saved key; records only when it worked and when the key expires."""
+    return panel.onboarding_verify(RUNTIME)
+
+
+@router.post("/onboarding/preset")
+def onboarding_preset(payload: Optional[dict] = None) -> dict:
+    return panel.onboarding_preset(RUNTIME, (payload or {}).get("preset_id"))
+
+
+@router.post("/onboarding/profile")
+def onboarding_profile(payload: Optional[dict] = None) -> dict:
+    """``{"goal", "days_per_week", "week_starts_on", "available_days", "sport", "notes"}``."""
+    return panel.onboarding_profile(RUNTIME, payload or {})
+
+
+@router.post("/onboarding/sync")
+def onboarding_sync(payload: Optional[dict] = None) -> dict:
+    """The first history sync, baselines and (``build_plan``, default true) the first week."""
+    return panel.onboarding_sync(RUNTIME, build_plan=(payload or {}).get("build_plan", True) is not False)
+
+
+@router.post("/onboarding/skip")
+def onboarding_skip(payload: Optional[dict] = None) -> dict:
+    return panel.onboarding_skip(RUNTIME, (payload or {}).get("skipped", True))
+
+
+@router.post("/onboarding/reset")
+def onboarding_reset() -> dict:
+    return panel.onboarding_reset(RUNTIME)
 

@@ -7,9 +7,11 @@ let overrides = []
 export function setStateOverride(values) {
   overrides = [...values]
 }
+// Every setter call, in order, shared with the test's own event log.
+export const events = []
 export function useState(initial) {
   const next = overrides.length ? overrides.shift() : undefined
-  return [next === undefined ? initial : next, () => {}]
+  return [next === undefined ? initial : next, value => events.push(['set', value])]
 }
 export const useRef = value => ({ current: value })
 export const useCallback = fn => fn
